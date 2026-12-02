@@ -159,7 +159,20 @@ const ser=chart.addCandlestickSeries({
   upColor:'#26a69a',downColor:'#ef5350',wickUpColor:'#26a69a',wickDownColor:'#ef5350',
   borderVisible:false,priceFormat:{type:'price',precision:5,minMove:0.00001}
 });
-let lines=[];
+let lines=[],fitted=false,prec=0;
+function zoomPrec(){
+  const r=chart.timeScale().getVisibleLogicalRange(),base=dig(st.pair);
+  if(!r)return base;
+  const n=r.to-r.from;
+  return n<=12?base+2:n<=40?base+1:base;
+}
+function applyPrec(){
+  const p=zoomPrec();
+  if(p===prec)return;
+  prec=p;
+  ser.applyOptions({priceFormat:{type:'price',precision:p,minMove:Math.pow(10,-p)}});
+}
+chart.timeScale().subscribeVisibleLogicalRangeChange(applyPrec);
 function rnd(seed){let a=seed;return()=>{a=(a+0x6D2B79F5)|0;let t=Math.imul(a^(a>>>15),1|a);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296}}
 function hash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
 function fallbackBase(p){return p.includes('JPY')?155:p.startsWith('XAU')?3650:1.085}
@@ -286,21 +299,21 @@ async function load(){
   try{c=await real();live=true}catch(e){console.warn('biquote:',e.message)}
   if(!c){c=local()}
   try{localStorage.setItem(LAST+st.pair,String(c[c.length-1].close))}catch(e){}
-  ser.applyOptions({priceFormat:{type:'price',precision:dig(st.pair),minMove:Math.pow(10,-dig(st.pair))}});
+  applyPrec();
   ser.setData(c);
   const a=analyse(c);
   draw(a);
   panel(a,c);
-  chart.timeScale().fitContent();
+  if(!fitted){chart.timeScale().fitContent();fitted=true}
   status();
   b.disabled=false;b.textContent='Refresh';
 }
 const sel=$('#pair');
 PAIRS.forEach(p=>{const o=document.createElement('option');o.value=p;o.textContent=p;sel.appendChild(o)});
 sel.value=st.pair;
-sel.onchange=()=>{st.pair=sel.value;load()};
+sel.onchange=()=>{st.pair=sel.value;fitted=false;load()};
 document.querySelectorAll('.seg button[data-tf]').forEach(bt=>bt.onclick=()=>{
-  st.tf=+bt.dataset.tf;
+  st.tf=+bt.dataset.tf;fitted=false;
   document.querySelectorAll('.seg button[data-tf]').forEach(x=>x.classList.toggle('on',x===bt));
   load();
 });
@@ -316,7 +329,7 @@ $('#panel').addEventListener('toggle',e=>{
   const d=e.target.closest('.volet');
   if(d&&d.dataset.v){st.volets[d.dataset.v]=d.open}
 },true);
-setInterval(()=>{if(!document.hidden)load()},60000);
+setInterval(()=>{if(!document.hidden)load()},15000);
 load();
 </script>
 </body>
