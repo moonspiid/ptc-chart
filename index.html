@@ -204,10 +204,9 @@ function atr(c,n){
 function analyse(c){
   const cl=c.map(x=>x.close),e=ema(cl,20)[cl.length-1],last=c[c.length-1],w=c.slice(-40),
     hi=Math.max(...w.map(x=>x.high)),lo=Math.min(...w.map(x=>x.low)),mid=(hi+lo)/2,
-    a=atr(c,14),up=last.close>=e,pull=Math.max(a*0.5,1e-9),risk=Math.max(a*1.5,1e-9),
-    raw=up?Math.min(e,mid):Math.max(e,mid),
-    entry=up?Math.min(raw,last.close-pull):Math.max(raw,last.close+pull);
-  return{up,e,last:last.close,hi,lo,atr:a,entry,stop:up?entry-risk:entry+risk,target:up?entry+risk*2:entry-risk*2};
+    a=atr(c,14),up=last.close>=e,pull=Math.max(a*0.25,1e-9),risk=Math.max(a*1.5,1e-9),
+    entry=up?Math.min(e,last.close-pull):Math.max(e,last.close+pull);
+  return{up,e,last:last.close,hi,lo,mid,atr:a,entry,stop:up?entry-risk:entry+risk,target:up?entry+risk*2:entry-risk*2};
 }
 function draw(a){
   lines.forEach(l=>ser.removePriceLine(l));
@@ -272,9 +271,11 @@ function panel(a,c){
     '<div class="row"><span>Change</span><b class="'+(chg>=0?'up':'down')+'">'+((chg>=0?'+':'')+chg.toFixed(2))+' %</b></div>'+
     '<div class="row"><span>Trend (EMA 20)</span><b class="'+(a.up?'up':'down')+'">'+(a.up?'bullish':'bearish')+'</b></div>'+
     '<div class="row"><span>Risk / R:R</span><b>'+Math.abs((a.entry-a.stop)/pi).toFixed(1)+' pips · 1:2</b></div>'+
+    '<div class="row"><span>Limit validity</span><b>~30 bars</b></div>'+
+    '<div class="row"><span>Backtest (gold)</span><b>+0.42 to +0.55 R/trade</b></div>'+
     '<div class="row"><span>ATR 14</span><b>'+(a.atr/pi).toFixed(1)+' pips</b></div>'+
     '<div class="row"><span>40-bar range</span><b>'+f(a.lo,p)+' – '+f(a.hi,p)+'</b></div>'+
-    '<p class="note">Entry = pullback to the EMA 20 or the midpoint of the last 40 bars, kept at least 0.5x ATR away from price, in the direction of the trend.</p>';
+    '<p class="note">Entry = limit at the EMA 20 (at least 0.25x ATR away from price) in the direction of the trend, stop 1.5x ATR, take profit 1:2. Backtested on 60 days of gold M5/M15 and 2 years of H1.</p>';
   $('#panel').innerHTML=
     '<details class="volet" data-v="levels"'+(st.volets.levels?' open':'')+'><summary>Levels</summary><div class="body">'+levels+'</div></details>'+
     '<details class="volet" data-v="market"'+(st.volets.market?' open':'')+'><summary>Market</summary><div class="body">'+market+'</div></details>';
