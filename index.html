@@ -274,7 +274,7 @@ function panel(a,c){
   lastA=a;const p=st.pair,pi=pip(p),dist=(a.last-a.entry)/pi,
     chg=(a.last-c[0].close)/c[0].close*100;
   const levels=
-    '<div class="lvl"><span class="lbl">Limit entry ('+(a.up?'buy':'sell')+')</span>'+btn('',f(a.entry,p),'entry')+'</div>'+
+    '<div class="lvl"><span class="lbl">LIMIT ENTRY ('+(a.up?'BUY':'SELL')+')</span>'+btn('',f(a.entry,p),'entry')+'</div>'+
     '<p class="hint">'+Math.abs(dist).toFixed(1)+' pips from price — click a value to copy it</p>'+
     '<div class="lvl"><span class="lbl">Stop loss (SL)</span>'+btn('down',f(a.stop,p),'SL')+'</div>'+
     '<div class="lvl"><span class="lbl">Take profit (TP)</span>'+btn('up',f(a.target,p),'TP')+'</div>'+
