@@ -32,6 +32,7 @@
 - [What the panel shows](#what-the-panel-shows)
 - [How it works](#how-it-works)
 - [Good to know](#good-to-know)
+- [Support this project](#support-this-project)
 - [License](#license)
 
 ## Why
@@ -89,6 +90,35 @@ No key, no sign-in, nothing to configure. The pair and its last close are kept i
 - The sample series is a seeded random walk, not market history. It exists so the page and the maths still work offline.
 - The backtest row is a fixed reference figure for gold, not a live backtest of the pair you are looking at.
 - The first load needs a network connection for the chart library on the CDN.
+
+## Support this project
+
+The page is free, has no account, no ads and no tracking, and there is no paid tier to upsell. If it saves you time at the chart, a donation pays for the hours behind it and the next features.
+
+**Donate in USDT →** one crypto address, no card, no account, no payment processor in between.
+
+<p align="center">
+  <img src="donate-usdt-qr.png" alt="QR code of the EVM donation address" width="200">
+  <br>
+  <sub>Scan with any wallet app</sub>
+</p>
+
+```
+0xA2700896E16BE762467D458F2b45260f8FAC9F3e
+```
+
+This is a plain EVM address, so **the same address works on every EVM network**. Send USDT on whichever one suits you:
+
+| Network | Token |
+| --- | --- |
+| BNB Smart Chain (BEP20) | USDT |
+| Ethereum (ERC20) | USDT |
+| Polygon | USDT |
+| Arbitrum One | USDT |
+| Base | USDT |
+| Optimism | USDT |
+
+Two rules: send **USDT only** (another token sent to this address cannot be recovered), and keep a little of the network's own coin (BNB, ETH, POL) in your wallet to pay the transfer fee. A non-EVM network such as Tron (TRC20) uses a different address format, so nothing sent there reaches this one.
 
 ## License
 

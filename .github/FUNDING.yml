@@ -1,0 +1,3 @@
+# Shows the "Sponsor" (donate) button at the top of this repository.
+# It opens the Support section of the README, which holds the EVM/USDT address.
+custom: ["https://github.com/moonspiid/ptc-chart#support-this-project"]
