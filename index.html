@@ -159,7 +159,7 @@ const ser=chart.addCandlestickSeries({
   upColor:'#26a69a',downColor:'#ef5350',wickUpColor:'#26a69a',wickDownColor:'#ef5350',
   borderVisible:false,priceFormat:{type:'price',precision:5,minMove:0.00001}
 });
-let lines=[],fitted=false,prec=0;
+let lines=[],fitted=false,prec=0,barCount=0;
 function zoomPrec(){
   const r=chart.timeScale().getVisibleLogicalRange(),base=dig(st.pair);
   if(!r)return base;
@@ -300,11 +300,15 @@ async function load(){
   if(!c){c=local()}
   try{localStorage.setItem(LAST+st.pair,String(c[c.length-1].close))}catch(e){}
   applyPrec();
+  const ts=chart.timeScale(),vis=ts.getVisibleLogicalRange(),
+    followLive=!vis||vis.to>=barCount-2;
   ser.setData(c);
+  barCount=c.length;
   const a=analyse(c);
   draw(a);
   panel(a,c);
-  if(!fitted){chart.timeScale().fitContent();fitted=true}
+  if(!fitted){ts.fitContent();fitted=true}
+  else if(followLive)ts.scrollToRealTime();
   status();
   b.disabled=false;b.textContent='Refresh';
 }
