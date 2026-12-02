@@ -36,7 +36,6 @@ select:focus,input:focus,button:focus-visible{
 select,button{cursor:pointer}
 button:active{transform:translateY(1px)}
 select{flex:0 1 140px}
-#key{flex:1 1 150px;min-width:0}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel2)}
 .seg button{border:0;border-radius:0;background:transparent;color:var(--muted);padding:6px 12px;font-size:12.5px}
 .seg button+button{border-left:1px solid var(--line)}
@@ -46,6 +45,12 @@ select{flex:0 1 140px}
 #go:hover{background:rgba(88,166,255,.1)}
 #toggle{margin-left:auto;color:var(--muted);padding:6px 11px;font-size:15px;line-height:1}
 #toggle:hover{color:var(--text)}
+#status{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:4px 9px;white-space:nowrap}
+#status i{width:6px;height:6px;border-radius:50%;background:var(--muted)}
+#status.live i{background:var(--up);box-shadow:0 0 7px rgba(38,166,154,.9)}
+#status.sample i{background:#d29922;box-shadow:0 0 7px rgba(210,153,34,.7)}
+#status.live{color:#9ad9d2;border-color:rgba(38,166,154,.4)}
+#status.sample{color:#e3b341;border-color:rgba(210,153,34,.4)}
 main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 280px}
 main.hide{grid-template-columns:minmax(0,1fr)}
 main.hide aside{display:none}
@@ -97,8 +102,8 @@ aside b{color:var(--text);font-variant-numeric:tabular-nums}
 .note{margin-top:9px;color:#6e7681}
 footer a{color:var(--accent);text-decoration:none}
 footer a:hover{text-decoration:underline}
-#keystate{color:var(--muted)}
-footer label{color:var(--muted)}
+footer .src{margin-left:auto}
+#updated{color:#6e7681}
 ::-webkit-scrollbar{width:9px;height:9px}
 ::-webkit-scrollbar-thumb{background:#2a3544;border-radius:9px}
 ::-webkit-scrollbar-track{background:transparent}
@@ -121,6 +126,7 @@ footer label{color:var(--muted)}
     <button data-tf="15" type="button">15 min</button>
     <button id="go" type="button">Refresh</button>
   </div>
+  <span id="status"><i></i><span id="statusText">connecting…</span></span>
   <button id="toggle" type="button" title="Hide / show panel" aria-label="Hide or show panel">▤</button>
 </header>
 <main id="main">
@@ -128,19 +134,17 @@ footer label{color:var(--muted)}
   <aside id="panel"></aside>
 </main>
 <footer>
-  <label for="key">Twelve Data API key</label>
-  <input id="key" type="password" placeholder="free key" autocomplete="off">
-  <button id="save" type="button">Save</button>
-  <span id="keystate"></span>
-  <a href="https://twelvedata.com/pricing" target="_blank" rel="noopener">get a free key</a>
+  <span id="updated"></span>
+  <a class="src" href="https://biquote.io" target="_blank" rel="noopener">Data by biquote.io</a>
 </footer>
 <script>
 'use strict';
 const PAIRS='EUR/USD,GBP/USD,USD/JPY,USD/CHF,AUD/USD,USD/CAD,NZD/USD,EUR/GBP,EUR/JPY,GBP/JPY,XAU/USD'.split(',');
-const N=300,STORE='ptc_td_key';
-const st={pair:PAIRS[0],tf:5,key:localStorage.getItem(STORE)||'',panel:true,volets:{levels:true,market:true}};
-let lastA=null;
+const N=300,LAST='ptc_last_';
+const st={pair:PAIRS[0],tf:5,panel:true,volets:{levels:true,market:true}};
+let lastA=null,live=false;
 const $=s=>document.querySelector(s);
+const sym=p=>p.replace('/','');
 const dig=p=>p.includes('JPY')?3:p.startsWith('XAU')?2:5;
 const pip=p=>p.includes('JPY')?0.01:p.startsWith('XAU')?0.1:0.0001;
 const f=(n,p)=>n.toFixed(dig(p));
@@ -158,27 +162,38 @@ const ser=chart.addCandlestickSeries({
 let lines=[];
 function rnd(seed){let a=seed;return()=>{a=(a+0x6D2B79F5)|0;let t=Math.imul(a^(a>>>15),1|a);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296}}
 function hash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
+function fallbackBase(p){return p.includes('JPY')?155:p.startsWith('XAU')?3650:1.085}
 function local(){
-  const r=rnd(hash(st.pair+st.tf)),step=st.tf*60,now=Math.floor(Date.now()/1000),start=now-(now%step)-step*(N-1),
-    base=st.pair.includes('JPY')?155:st.pair.startsWith('XAU')?2400:1.085,vol=base*0.0009;
-  let p=base,d=0;const o=[];
+  const anchor=+localStorage.getItem(LAST+st.pair)||fallbackBase(st.pair);
+  const r=rnd(hash(st.pair+st.tf)),step=st.tf*60,now=Math.floor(Date.now()/1000),
+    start=now-(now%step)-step*(N-1),vol=anchor*0.0009;
+  let p=anchor,d=0;const o=[];
   for(let i=0;i<N;i++){
     d=d*0.94+(r()-0.5)*vol*0.7;
     const op=p,cl=op+d+(r()-0.5)*vol*1.6;
     o.push({time:start+i*step,open:op,close:cl,high:Math.max(op,cl)+r()*vol,low:Math.min(op,cl)-r()*vol});
     p=cl;
   }
-  return o;
+  const shift=anchor-o[o.length-1].close;
+  return o.map(c=>({time:c.time,open:c.open+shift,high:c.high+shift,low:c.low+shift,close:c.close+shift}));
 }
 async function real(){
-  const u='https://api.twelvedata.com/time_series?symbol='+encodeURIComponent(st.pair)+'&interval='+st.tf+'min&outputsize='+N+'&timezone=UTC&apikey='+encodeURIComponent(st.key);
-  const r=await fetch(u);const j=await r.json();
-  if(j.status==='error'||j.code)throw new Error(j.message||'API error');
-  if(!Array.isArray(j.values)||j.values.length<60)throw new Error('not enough data');
-  return j.values.slice().reverse().map(v=>({
-    time:Math.floor(Date.parse(v.datetime.replace(' ','T')+'Z')/1000),
-    open:+v.open,high:+v.high,low:+v.low,close:+v.close
-  })).filter(c=>isFinite(c.time)&&isFinite(c.close));
+  const u='https://biquote.io/api/'+sym(st.pair)+'/ohlc?interval='+st.tf+'m&limit='+N;
+  const r=await fetch(u);
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  const j=await r.json();
+  if(!j||!Array.isArray(j.bars)||!j.bars.length)throw new Error(j&&j.message||'no bars');
+  const seen=new Set(),out=[];
+  j.bars.forEach(b=>{
+    const t=Math.floor(Date.parse(b.openTime)/1000);
+    const o=+b.open,h=+b.high,l=+b.low,c=+b.close;
+    if(!isFinite(t)||seen.has(t))return;
+    if(!isFinite(o)||!isFinite(h)||!isFinite(l)||!isFinite(c))return;
+    seen.add(t);out.push({time:t,open:o,high:h,low:l,close:c});
+  });
+  out.sort((a,b)=>a.time-b.time);
+  if(out.length<40)throw new Error('not enough data');
+  return out;
 }
 function ema(a,n){const k=2/(n+1);let e=a[0];const o=[e];for(let i=1;i<a.length;i++){e=a[i]*k+e*(1-k);o.push(e)}return o}
 function atr(c,n){
@@ -235,6 +250,13 @@ async function copyText(t,el){
 function btn(cls,v,tip){
   return '<button class="copy val '+cls+'" type="button" data-copy="'+v+'" title="Copy '+tip+'"><span class="num">'+v+'</span><span class="ico">⧉</span></button>';
 }
+function status(){
+  const s=$('#status');
+  s.classList.toggle('live',live);
+  s.classList.toggle('sample',!live);
+  $('#statusText').textContent=live?'live feed':'sample (feed offline)';
+  $('#updated').textContent='updated '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+}
 function panel(a,c){
   lastA=a;const p=st.pair,pi=pip(p),dist=(a.last-a.entry)/pi,
     chg=(a.last-c[0].close)/c[0].close*100;
@@ -258,15 +280,17 @@ function panel(a,c){
 }
 async function load(){
   const b=$('#go');b.disabled=true;b.textContent='Loading…';
-  let c=null;
-  if(st.key){try{c=await real()}catch(e){console.warn('Twelve Data:',e.message)}}
+  let c=null;live=false;
+  try{c=await real();live=true}catch(e){console.warn('biquote:',e.message)}
   if(!c){c=local()}
+  try{localStorage.setItem(LAST+st.pair,String(c[c.length-1].close))}catch(e){}
   ser.applyOptions({priceFormat:{type:'price',precision:dig(st.pair),minMove:Math.pow(10,-dig(st.pair))}});
   ser.setData(c);
   const a=analyse(c);
   draw(a);
   panel(a,c);
   chart.timeScale().fitContent();
+  status();
   b.disabled=false;b.textContent='Refresh';
 }
 const sel=$('#pair');
@@ -290,15 +314,6 @@ $('#panel').addEventListener('toggle',e=>{
   const d=e.target.closest('.volet');
   if(d&&d.dataset.v){st.volets[d.dataset.v]=d.open}
 },true);
-const ki=$('#key');
-ki.value=st.key;
-function ks(){$('#keystate').textContent=st.key?'key saved in this browser':'no key'}
-ks();
-$('#save').onclick=()=>{
-  st.key=ki.value.trim();
-  if(st.key){localStorage.setItem(STORE,st.key)}else{localStorage.removeItem(STORE)}
-  ks();load();
-};
 setInterval(()=>{if(!document.hidden)load()},60000);
 load();
 </script>
