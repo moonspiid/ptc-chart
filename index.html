@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang='fr'>
+<head>
+<meta charset='utf-8'>
+<meta name='viewport' content='width=device-width,initial-scale=1'>
+<title>PTC Chart</title>
+<script src='https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js'></script>
+<style>
+body{margin:0;background:#0f1116;color:#e6edf3;font:14px/1.4 system-ui,sans-serif;height:100vh;display:flex;flex-direction:column}
+header,footer{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 14px;border-bottom:1px solid #232a36}
+footer{border-bottom:0;border-top:1px solid #232a36;font-size:12px;color:#8b949e}
+h1{font-size:15px;margin:0 12px 0 0}
+select,input,button{background:#161b22;color:#e6edf3;border:1px solid #232a36;border-radius:8px;padding:6px 9px;font:inherit}
+button{cursor:pointer}
+.tf{display:flex;border:1px solid #232a36;border-radius:8px;overflow:hidden}
+.tf button{border:0;border-radius:0;color:#8b949e}
+.tf button.on{background:#58a6ff33;color:#58a6ff}
+main{flex:1;display:grid;grid-template-columns:1fr 290px;min-height:0}
+#chart{min-height:0}
+aside{background:#161b22;border-left:1px solid #232a36;padding:12px;overflow:auto;font-size:13px;color:#8b949e}
+aside b{color:#e6edf3;font-variant-numeric:tabular-nums}
+.row{display:flex;justify-content:space-between;gap:10px;padding:3px 0}
+hr{border:0;border-top:1px solid #232a36;margin:10px 0}
+.big{font-size:24px;color:#58a6ff;font-weight:600}
+.up{color:#26a69a}.down{color:#ef5350}
+#banner{padding:7px 14px;background:#3a2a0c;color:#f0c674;font-size:12px}
+.note{font-size:11px;color:#6e7681;margin-top:12px}
+@media(max-width:740px){main{grid-template-columns:1fr;grid-template-rows:1fr auto}aside{max-height:42vh;border-left:0;border-top:1px solid #232a36}}
+</style>
+</head>
+<body>
+<header>
+<h1>PTC Chart</h1>
+<select id='pair'></select>
+<div class='tf'><button data-tf='5' class='on'>5 min</button><button data-tf='15'>15 min</button></div>
+<button id='go'>Actualiser</button>
+</header>
+<div id='banner' hidden></div>
+<main><div id='chart'></div><aside id='panel'></aside></main>
+<footer>
+<label for='key'>Clé API Twelve Data</label>
+<input id='key' type='password' placeholder='clé gratuite'>
+<button id='save'>Enregistrer</button><span id='keystate'></span>
+<a href='https://twelvedata.com/pricing' target='_blank' rel='noopener'>obtenir une clé</a>
+</footer>
+<script>
+'use strict';
+const PAIRS='EUR/USD,GBP/USD,USD/JPY,USD/CHF,AUD/USD,USD/CAD,NZD/USD,EUR/GBP,EUR/JPY,GBP/JPY,XAU/USD'.split(',');
+const N=300,STORE='ptc_td_key';
+const st={pair:PAIRS[0],tf:5,key:localStorage.getItem(STORE)||''};
+const $=s=>document.querySelector(s);
+const dig=p=>p.includes('JPY')?3:p.startsWith('XAU')?2:5;
+const pip=p=>p.includes('JPY')?0.01:p.startsWith('XAU')?0.1:0.0001;
+const f=(n,p)=>n.toFixed(dig(p));
+const chart=LightweightCharts.createChart($('#chart'),{autoSize:true,layout:{background:{type:'solid',color:'#0f1116'},textColor:'#8b949e'},grid:{vertLines:{color:'#161b22'},horzLines:{color:'#161b22'}},rightPriceScale:{borderColor:'#232a36'},timeScale:{borderColor:'#232a36',timeVisible:true}});
+const ser=chart.addCandlestickSeries({upColor:'#26a69a',downColor:'#ef5350',wickUpColor:'#26a69a',wickDownColor:'#ef5350',borderVisible:false,priceFormat:{type:'price',precision:5,minMove:0.00001}});
+let lines=[];
+function rnd(seed){let a=seed;return()=>{a=(a+0x6D2B79F5)|0;let t=Math.imul(a^(a>>>15),1|a);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296}}
+function hash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
+function demo(){const r=rnd(hash(st.pair+st.tf)),step=st.tf*60,now=Math.floor(Date.now()/1000),start=now-(now%step)-step*(N-1),base=st.pair.includes('JPY')?155:st.pair.startsWith('XAU')?2400:1.085,vol=base*0.0009;let p=base,d=0;const o=[];for(let i=0;i<N;i++){d=d*0.94+(r()-0.5)*vol*0.7;const op=p,cl=op+d+(r()-0.5)*vol*1.6;o.push({time:start+i*step,open:op,close:cl,high:Math.max(op,cl)+r()*vol,low:Math.min(op,cl)-r()*vol});p=cl}return o}
+async function real(){const u='https://api.twelvedata.com/time_series?symbol='+encodeURIComponent(st.pair)+'&interval='+st.tf+'min&outputsize='+N+'&timezone=UTC&apikey='+encodeURIComponent(st.key);const r=await fetch(u);const j=await r.json();if(j.status==='error'||j.code)throw new Error(j.message||'erreur API');if(!Array.isArray(j.values)||j.values.length<60)throw new Error('données insuffisantes');return j.values.slice().reverse().map(v=>({time:Math.floor(Date.parse(v.datetime.replace(' ','T')+'Z')/1000),open:+v.open,high:+v.high,low:+v.low,close:+v.close})).filter(c=>isFinite(c.time)&&isFinite(c.close))}
+function ema(a,n){const k=2/(n+1);let e=a[0];const o=[e];for(let i=1;i<a.length;i++){e=a[i]*k+e*(1-k);o.push(e)}return o}
+function atr(c,n){const s=c.slice(-(n+1));let t=0,m=0;for(let i=1;i<s.length;i++){t+=Math.max(s[i].high-s[i].low,Math.abs(s[i].high-s[i-1].close),Math.abs(s[i].low-s[i-1].close));m++}return m?t/m:(s[0].high-s[0].low)||1e-9}
+function analyse(c){const cl=c.map(x=>x.close),e=ema(cl,20)[cl.length-1],last=c[c.length-1],w=c.slice(-40),hi=Math.max(...w.map(x=>x.high)),lo=Math.min(...w.map(x=>x.low)),mid=(hi+lo)/2,a=atr(c,14),up=last.close>=e,entry=up?Math.min(e,mid):Math.max(e,mid),risk=Math.max(a*1.5,1e-9);return{up,e,last:last.close,hi,lo,atr:a,entry,stop:up?entry-risk:entry+risk,target:up?entry+risk*2:entry-risk*2}}
+function banner(t){const b=$('#banner');b.hidden=!t;b.textContent=t||''}
+function draw(a){lines.forEach(l=>ser.removePriceLine(l));lines=[ser.createPriceLine({price:a.entry,color:'#58a6ff',lineWidth:2,lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:true,title:'Entrée'}),ser.createPriceLine({price:a.stop,color:'#ef5350',lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:true,title:'Stop'}),ser.createPriceLine({price:a.target,color:'#26a69a',lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:true,title:'Cible'})]}
+function panel(a,c,sim){const p=st.pair,pi=pip(p),dist=(a.last-a.entry)/pi,chg=(a.last-c[0].close)/c[0].close*100;const q=$('#panel');
+q.innerHTML='<div class="row"><span>Dernier cours</span><b>'+f(a.last,p)+'</b></div>'+'<div class="row"><span>Variation</span><b class="'+(chg>=0?'up':'down')+'">'+(chg>=0?'+':'')+chg.toFixed(2)+' %</b></div>'+'<div class="row"><span>Tendance EMA 20</span><b class="'+(a.up?'up':'down')+'">'+(a.up?'haussier':'baissier')+'</b></div>'+'<hr>'+'<div class="row"><span>Entrée limite ('+(a.up?'achat':'vente')+')</span><b class="big">'+f(a.entry,p)+'</b></div>'+'<div class="row"><span>Écart au cours</span><b>'+Math.abs(dist).toFixed(1)+' pips</b></div>'+'<div class="row"><span>Stop 1,5×ATR</span><b class="down">'+f(a.stop,p)+'</b></div>'+'<div class="row"><span>Cible 1:2</span><b class="up">'+f(a.target,p)+'</b></div>'+'<hr>'+'<div class="row"><span>ATR 14</span><b>'+(a.atr/pi).toFixed(1)+' pips</b></div>'+'<div class="row"><span>Range 40 bougies</span><b>'+f(a.lo,p)+' – '+f(a.hi,p)+'</b></div>'+'<p class="note">'+(sim?'Données simulées, aucun ordre réel.':'Source Twelve Data, heures UTC.')+' Entrée = repli vers l’EMA 20 ou le milieu du range, dans le sens de la tendance.</p>'}
+async function load(){const b=$('#go');b.disabled=true;b.textContent='Chargement…';let c=null,sim=false,err='';if(st.key){try{c=await real()}catch(e){err=e.message}}if(!c){c=demo();sim=true}ser.applyOptions({priceFormat:{type:'price',precision:dig(st.pair),minMove:Math.pow(10,-dig(st.pair))}});ser.setData(c);const a=analyse(c);draw(a);panel(a,c,sim);chart.timeScale().fitContent();banner(!st.key?'Mode démo : données simulées. Collez une clé gratuite Twelve Data en bas de page.':err?'API : '+err+' — affichage de données simulées.':'');b.disabled=false;b.textContent='Actualiser'}
+const sel=$('#pair');PAIRS.forEach(p=>{const o=document.createElement('option');o.value=p;o.textContent=p;sel.appendChild(o)});sel.value=st.pair;
+sel.onchange=()=>{st.pair=sel.value;load()};
+document.querySelectorAll('.tf button').forEach(btn=>btn.onclick=()=>{st.tf=+btn.dataset.tf;document.querySelectorAll('.tf button').forEach(x=>x.classList.toggle('on',x===btn));load()});
+$('#go').onclick=load;
+const ki=$('#key');ki.value=st.key;
+function ks(){$('#keystate').textContent=st.key?'clé enregistrée':'aucune clé'}
+ks();
+$('#save').onclick=()=>{st.key=ki.value.trim();if(st.key){localStorage.setItem(STORE,st.key)}else{localStorage.removeItem(STORE)}ks();load()};
+setInterval(()=>{if(!document.hidden)load()},60000);
+load();
+</script>
+</body>
+</html>
