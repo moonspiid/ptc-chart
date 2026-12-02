@@ -6,23 +6,35 @@
 <title>PTC Chart</title>
 <script src='https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js'></script>
 <style>
-body{margin:0;background:#0f1116;color:#e6edf3;font:14px/1.4 system-ui,sans-serif;height:100vh;display:flex;flex-direction:column}
-header,footer{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 12px;border-bottom:1px solid #232a36}
-footer{border-bottom:0;border-top:1px solid #232a36;font-size:12px;color:#8b949e}
-h1{font-size:15px;margin:0 10px 0 0}
-select,input,button{background:#161b22;color:#e6edf3;border:1px solid #232a36;border-radius:8px;padding:6px 9px;font:inherit}
+*{box-sizing:border-box}
+html,body{height:100%;overflow:hidden}
+body{margin:0;background:#0f1116;color:#e6edf3;font:14px/1.35 system-ui,sans-serif;display:flex;flex-direction:column}
+header,footer{display:flex;gap:8px;align-items:center;flex-wrap:nowrap;padding:6px 10px;border-bottom:1px solid #232a36}
+footer{border-bottom:0;border-top:1px solid #232a36;font-size:11px;color:#8b949e;flex-wrap:wrap;padding:5px 10px}
+h1{font-size:14px;margin:0 6px 0 0;white-space:nowrap}
+select,input,button{background:#161b22;color:#e6edf3;border:1px solid #232a36;border-radius:8px;padding:5px 8px;font:inherit}
+select{min-width:0;flex:0 1 132px}
+#key{min-width:0;flex:1 1 150px}
 button{cursor:pointer}
-.tf{display:flex;border:1px solid #232a36;border-radius:8px;overflow:hidden}
-.tf button{border:0;border-radius:0;color:#8b949e}
-.tf button.on{background:#58a6ff33;color:#58a6ff}
-main{flex:1;display:grid;grid-template-columns:1fr 266px;min-height:0}
-#chart{min-height:0}
-aside{background:#161b22;border-left:1px solid #232a36;padding:10px;overflow:auto;font-size:13px;color:#8b949e}
+.seg{display:flex;border:1px solid #232a36;border-radius:8px;overflow:hidden;flex:0 0 auto}
+.seg button{border:0;border-radius:0;background:transparent;color:#8b949e;padding:5px 10px}
+.seg button.on{background:#58a6ff33;color:#58a6ff}
+.seg #go{border-left:1px solid #232a36;color:#58a6ff}
+.seg #go:hover{background:#58a6ff1a}
+#toggle{margin-left:auto;padding:5px 10px;color:#8b949e}
+main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 264px;min-height:0}
+main.hide{grid-template-columns:minmax(0,1fr)}
+main.hide aside{display:none}
+#chart{min-width:0;min-height:0}
+aside{background:#161b22;border-left:1px solid #232a36;padding:8px 10px;overflow:auto;font-size:13px;color:#8b949e}
 aside b{color:#e6edf3;font-variant-numeric:tabular-nums}
-.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:3px 0}
-.lvl{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 0}
+.volet{border:1px solid #232a36;border-radius:8px;margin-bottom:8px;background:#12171e}
+.volet summary{cursor:pointer;padding:6px 8px;font-size:12px;color:#c9d1d9}
+.volet[open] summary{border-bottom:1px solid #232a36}
+.volet .body{padding:6px 8px 8px}
+.row,.lvl{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:3px 0}
+.lvl{padding:5px 0}
 .lbl{font-size:12px}
-hr{border:0;border-top:1px solid #232a36;margin:10px 0}
 .copy{background:#1b2430;border:1px dashed #3a4757;border-radius:7px;padding:2px 8px;color:#e6edf3;font:inherit;font-variant-numeric:tabular-nums;display:inline-flex;align-items:center;gap:7px}
 .copy .ico{font-size:12px;color:#58a6ff}
 .copy:hover{border-color:#58a6ff;background:#1f2b3a}
@@ -33,33 +45,33 @@ hr{border:0;border-top:1px solid #232a36;margin:10px 0}
 .copy.copied{border-color:#26a69a;background:#12312c}
 .copy.copied .num,.copy.copied .ico{color:#26a69a!important}
 .up{color:#26a69a}.down{color:#ef5350}
-#copyall{width:100%;margin-top:12px;background:#58a6ff1a;border:1px solid #58a6ff55;color:#58a6ff;border-radius:8px;padding:8px}
+#copyall{width:100%;margin-top:8px;background:#58a6ff1a;border:1px solid #58a6ff55;color:#58a6ff;border-radius:8px;padding:7px}
 #copyall:hover{background:#58a6ff26}
 #copyall.copied{background:#26a69a1a;border-color:#26a69a;color:#26a69a}
-.hint{font-size:11px;margin:0 0 6px}
-.note{font-size:11px;color:#6e7681;margin-top:10px;line-height:1.45}
-@media(max-width:740px){main{grid-template-columns:1fr;grid-template-rows:1fr auto}aside{max-height:46vh;border-left:0;border-top:1px solid #232a36}}
+.hint{font-size:11px;margin:0 0 4px;line-height:1.35}
+.note{font-size:11px;color:#6e7681;margin:8px 0 0;line-height:1.4}
+@media(max-width:740px){header{flex-wrap:wrap;justify-content:flex-start}select{flex:1 1 120px}#toggle{margin-left:0}main{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) minmax(0,42vh)}aside{border-left:0;border-top:1px solid #232a36}main.hide{grid-template-rows:1fr}}
 </style>
 </head>
 <body>
 <header>
 <h1>PTC Chart</h1>
 <select id='pair'></select>
-<div class='tf'><button data-tf='5' class='on'>5 min</button><button data-tf='15'>15 min</button></div>
-<button id='go'>Refresh</button>
+<div class='seg'><button data-tf='5' class='on' type='button'>5 min</button><button data-tf='15' type='button'>15 min</button><button id='go' type='button'>Refresh</button></div>
+<button id='toggle' type='button' title='Hide / show panel' aria-label='Hide or show panel'>▤</button>
 </header>
-<main><div id='chart'></div><aside id='panel'></aside></main>
+<main id='main'><div id='chart'></div><aside id='panel'></aside></main>
 <footer>
 <label for='key'>Twelve Data API key</label>
 <input id='key' type='password' placeholder='free key'>
-<button id='save'>Save</button><span id='keystate'></span>
+<button id='save' type='button'>Save</button><span id='keystate'></span>
 <a href='https://twelvedata.com/pricing' target='_blank' rel='noopener'>get a free key</a>
 </footer>
 <script>
 'use strict';
 const PAIRS='EUR/USD,GBP/USD,USD/JPY,USD/CHF,AUD/USD,USD/CAD,NZD/USD,EUR/GBP,EUR/JPY,GBP/JPY,XAU/USD'.split(',');
 const N=300,STORE='ptc_td_key';
-const st={pair:PAIRS[0],tf:5,key:localStorage.getItem(STORE)||''};
+const st={pair:PAIRS[0],tf:5,key:localStorage.getItem(STORE)||'',panel:true,volets:{levels:true,market:true}};
 let lastA=null;
 const $=s=>document.querySelector(s);
 const dig=p=>p.includes('JPY')?3:p.startsWith('XAU')?2:5;
@@ -81,13 +93,16 @@ function flash(el,txt){if(!el)return;const n=el.querySelector('.num'),old=n?n.te
 async function copyText(t,el){let ok=true;try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(t)}else{throw new Error('fallback')}}catch(e){try{const ta=document.createElement('textarea');ta.value=t;ta.style.position='fixed';ta.style.top='-100px';ta.style.opacity='0';document.body.appendChild(ta);ta.focus();ta.select();ok=document.execCommand('copy');ta.remove()}catch(e2){ok=false}}flash(el,ok?'copied':'failed')}
 function btn(cls,v,tip){return '<button class="copy val '+cls+'" type="button" data-copy="'+v+'" title="Copy '+tip+'"><span class="num">'+v+'</span><span class="ico">⧉</span></button>'}
 function panel(a,c){lastA=a;const p=st.pair,pi=pip(p),dist=(a.last-a.entry)/pi,chg=(a.last-c[0].close)/c[0].close*100;
-$('#panel').innerHTML='<div class="row"><span>Last price</span><b>'+f(a.last,p)+'</b></div>'+'<div class="row"><span>Change</span><b class="'+(chg>=0?'up':'down')+'">'+((chg>=0?'+':'')+chg.toFixed(2))+' %</b></div>'+'<div class="row"><span>Trend (EMA 20)</span><b class="'+(a.up?'up':'down')+'">'+(a.up?'bullish':'bearish')+'</b></div>'+'<hr>'+'<div class="lvl"><span class="lbl">Limit entry ('+(a.up?'buy':'sell')+')</span>'+btn('',f(a.entry,p),'entry')+'</div>'+'<div class="hint">'+Math.abs(dist).toFixed(1)+' pips from price — click a value to copy it</div>'+'<div class="lvl"><span class="lbl">Stop loss (SL)</span>'+btn('down',f(a.stop,p),'SL')+'</div>'+'<div class="lvl"><span class="lbl">Take profit (TP)</span>'+btn('up',f(a.target,p),'TP')+'</div>'+'<div class="row"><span>Risk / R:R</span><b>'+Math.abs((a.entry-a.stop)/pi).toFixed(1)+' pips · 1:2</b></div>'+'<hr>'+'<div class="row"><span>ATR 14</span><b>'+(a.atr/pi).toFixed(1)+' pips</b></div>'+'<div class="row"><span>40-bar range</span><b>'+f(a.lo,p)+' – '+f(a.hi,p)+'</b></div>'+'<button id="copyall" type="button">Copy order ticket</button>'+'<p class="note">Entry = pullback to the EMA 20 or the midpoint of the last 40 bars, in the direction of the trend.</p>'}
+const levels='<div class="lvl"><span class="lbl">Limit entry ('+(a.up?'buy':'sell')+')</span>'+btn('',f(a.entry,p),'entry')+'</div>'+'<div class="hint">'+Math.abs(dist).toFixed(1)+' pips from price — click a value to copy it</div>'+'<div class="lvl"><span class="lbl">Stop loss (SL)</span>'+btn('down',f(a.stop,p),'SL')+'</div>'+'<div class="lvl"><span class="lbl">Take profit (TP)</span>'+btn('up',f(a.target,p),'TP')+'</div>'+'<button id="copyall" type="button">Copy order ticket</button>';
+const market='<div class="row"><span>Last price</span><b>'+f(a.last,p)+'</b></div>'+'<div class="row"><span>Change</span><b class="'+(chg>=0?'up':'down')+'">'+((chg>=0?'+':'')+chg.toFixed(2))+' %</b></div>'+'<div class="row"><span>Trend (EMA 20)</span><b class="'+(a.up?'up':'down')+'">'+(a.up?'bullish':'bearish')+'</b></div>'+'<div class="row"><span>Risk / R:R</span><b>'+Math.abs((a.entry-a.stop)/pi).toFixed(1)+' pips · 1:2</b></div>'+'<div class="row"><span>ATR 14</span><b>'+(a.atr/pi).toFixed(1)+' pips</b></div>'+'<div class="row"><span>40-bar range</span><b>'+f(a.lo,p)+' – '+f(a.hi,p)+'</b></div>'+'<p class="note">Entry = pullback to the EMA 20 or the midpoint of the last 40 bars, in the direction of the trend.</p>';
+$('#panel').innerHTML='<details class="volet" data-v="levels"'+(st.volets.levels?' open':'')+'><summary>Levels</summary><div class="body">'+levels+'</div></details>'+'<details class="volet" data-v="market"'+(st.volets.market?' open':'')+'><summary>Market</summary><div class="body">'+market+'</div></details>'}
 async function load(){const b=$('#go');b.disabled=true;b.textContent='Loading…';let c=null;if(st.key){try{c=await real()}catch(e){console.warn('Twelve Data:',e.message)}}if(!c){c=local()}ser.applyOptions({priceFormat:{type:'price',precision:dig(st.pair),minMove:Math.pow(10,-dig(st.pair))}});ser.setData(c);const a=analyse(c);draw(a);panel(a,c);chart.timeScale().fitContent();b.disabled=false;b.textContent='Refresh'}
 const sel=$('#pair');PAIRS.forEach(p=>{const o=document.createElement('option');o.value=p;o.textContent=p;sel.appendChild(o)});sel.value=st.pair;
 sel.onchange=()=>{st.pair=sel.value;load()};
-document.querySelectorAll('.tf button').forEach(bt=>bt.onclick=()=>{st.tf=+bt.dataset.tf;document.querySelectorAll('.tf button').forEach(x=>x.classList.toggle('on',x===bt));load()});
+document.querySelectorAll('.seg button[data-tf]').forEach(bt=>bt.onclick=()=>{st.tf=+bt.dataset.tf;document.querySelectorAll('.seg button[data-tf]').forEach(x=>x.classList.toggle('on',x===bt));load()});
 $('#go').onclick=load;
-$('#panel').addEventListener('click',e=>{const all=e.target.closest('#copyall');if(all){copyText(orderText(),all);return}const b=e.target.closest('[data-copy]');if(b){copyText(b.dataset.copy,b)}});
+$('#toggle').onclick=()=>{st.panel=!st.panel;$('#main').classList.toggle('hide',!st.panel)};
+$('#panel').addEventListener('click',e=>{const s=e.target.closest('summary');if(s){const d=s.parentElement;if(d.dataset.v){st.volets[d.dataset.v]=!d.open}return}const all=e.target.closest('#copyall');if(all){copyText(orderText(),all);return}const b=e.target.closest('[data-copy]');if(b){copyText(b.dataset.copy,b)}});
 const ki=$('#key');ki.value=st.key;
 function ks(){$('#keystate').textContent=st.key?'key saved in this browser':'no key'}
 ks();
