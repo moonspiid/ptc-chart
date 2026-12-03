@@ -4,6 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>PTC Chart</title>
+<meta name="description" content="Live candlestick charts with EMA 20 limit entry, stop loss and take profit.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0b0e14">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="PTC Chart">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
 <script src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
 <style>
 :root{
@@ -144,6 +153,10 @@ footer .cc{color:#6e7681;white-space:nowrap;overflow:hidden;text-overflow:ellips
   main.hide{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
   aside{border-left:0;border-top:1px solid var(--line)}
   #chartwrap{padding:8px 10px}
+}
+@media(display-mode:standalone){
+  header{padding-top:calc(7px + env(safe-area-inset-top,0px))}
+  footer{padding-bottom:calc(5px + env(safe-area-inset-bottom,0px))}
 }
 @media(max-width:430px){
   #status{display:none}
@@ -444,6 +457,11 @@ setInterval(()=>{if(!document.hidden)countdown()},250);
 if(EVERY>0)setInterval(()=>{if(!document.hidden)load(true)},EVERY);
 setInterval(()=>{if(!document.hidden)tick()},POLL);
 load();
+if('serviceWorker' in navigator){
+  window.addEventListener('load',()=>{
+    navigator.serviceWorker.register('sw.js').catch(e=>console.warn('sw:',e.message));
+  });
+}
 </script>
 </body>
 </html>
