@@ -140,9 +140,9 @@ footer .src{margin-left:auto}
 <script>
 'use strict';
 const PAIRS='EUR/USD,GBP/USD,USD/JPY,USD/CHF,AUD/USD,USD/CAD,NZD/USD,EUR/GBP,EUR/JPY,GBP/JPY,XAU/USD'.split(',');
-const N=300,LAST='ptc_last_',EVERY=0;
+const N=300,LAST='ptc_last_',EVERY=0,POLL=2000;
 const st={pair:PAIRS[0],tf:5,panel:true,volets:{levels:true,market:true}};
-let lastA=null,live=false,busy=false;
+let lastA=null,live=false,busy=false,lastBar=null;
 const $=s=>document.querySelector(s);
 const sym=p=>p.replace('/','');
 const dig=p=>p.includes('JPY')?3:p.startsWith('XAU')?2:5;
@@ -280,7 +280,7 @@ function panel(a,c){
     '<div class="lvl"><span class="lbl">Take profit (TP)</span>'+btn('up',f(a.target,p),'TP')+'</div>'+
     '<button id="copyall" type="button">Copy order ticket</button>';
   const market=
-    '<div class="row"><span>Last price</span><b>'+f(a.last,p)+'</b></div>'+
+    '<div class="row"><span>Last price</span><b id="lastpx">'+f(a.last,p)+'</b></div>'+
     '<div class="row"><span>Change</span><b class="'+(chg>=0?'up':'down')+'">'+((chg>=0?'+':'')+chg.toFixed(2))+' %</b></div>'+
     '<div class="row"><span>Trend (EMA 20)</span><b class="'+(a.up?'up':'down')+'">'+(a.up?'bullish':'bearish')+'</b></div>'+
     '<div class="row"><span>Risk / R:R</span><b>'+Math.abs((a.entry-a.stop)/pi).toFixed(1)+' pips · 1:2</b></div>'+
@@ -307,6 +307,7 @@ async function load(quiet){
     followLive=!vis||vis.to>=barCount-2;
   ser.setData(c);
   barCount=c.length;
+  lastBar={time:c[c.length-1].time,open:c[c.length-1].open,high:c[c.length-1].high,low:c[c.length-1].low,close:c[c.length-1].close};
   const a=analyse(c);
   draw(a);
   panel(a,c);
@@ -316,12 +317,31 @@ async function load(quiet){
   b.disabled=false;b.textContent='Refresh';
   busy=false;
 }
+async function tick(){
+  if(busy||!lastBar)return;
+  try{
+    const r=await fetch('https://biquote.io/api/'+sym(st.pair)+'?_='+Date.now(),{cache:'no-store'});
+    if(!r.ok)return;
+    const j=await r.json();
+    const age=+j.quoteAgeSeconds||0;
+    if(j.stale&&age>120)return;
+    const px=+(j.last>0?j.last:j.mid);
+    if(!isFinite(px)||px<=0)return;
+    const step=st.tf*60,now=Math.floor(Date.now()/1000),slot=now-(now%step);
+    lastBar=slot>lastBar.time
+      ?{time:slot,open:px,high:px,low:px,close:px}
+      :{time:lastBar.time,open:lastBar.open,high:Math.max(lastBar.high,px),low:Math.min(lastBar.low,px),close:px};
+    ser.update(lastBar);
+    const el=$('#lastpx');
+    if(el)el.textContent=f(px,st.pair);
+  }catch(e){}
+}
 const sel=$('#pair');
 PAIRS.forEach(p=>{const o=document.createElement('option');o.value=p;o.textContent=p;sel.appendChild(o)});
 sel.value=st.pair;
-sel.onchange=()=>{st.pair=sel.value;fitted=false;load()};
+sel.onchange=()=>{st.pair=sel.value;fitted=false;lastBar=null;load()};
 document.querySelectorAll('.seg button[data-tf]').forEach(bt=>bt.onclick=()=>{
-  st.tf=+bt.dataset.tf;fitted=false;
+  st.tf=+bt.dataset.tf;fitted=false;lastBar=null;
   document.querySelectorAll('.seg button[data-tf]').forEach(x=>x.classList.toggle('on',x===bt));
   load();
 });
@@ -349,7 +369,5 @@ document.addEventListener('touchend',e=>{
   lastTap=now;
 },{passive:false});
 if(EVERY>0)setInterval(()=>{if(!document.hidden)load(true)},EVERY);
+setInterval(()=>{if(!document.hidden)tick()},POLL);
 load();
-</script>
-</body>
-</html>
