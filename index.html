@@ -140,9 +140,9 @@ footer .src{margin-left:auto}
 <script>
 'use strict';
 const PAIRS='EUR/USD,GBP/USD,USD/JPY,USD/CHF,AUD/USD,USD/CAD,NZD/USD,EUR/GBP,EUR/JPY,GBP/JPY,XAU/USD'.split(',');
-const N=300,LAST='ptc_last_';
+const N=300,LAST='ptc_last_',EVERY=5000;
 const st={pair:PAIRS[0],tf:5,panel:true,volets:{levels:true,market:true}};
-let lastA=null,live=false;
+let lastA=null,live=false,busy=false;
 const $=s=>document.querySelector(s);
 const sym=p=>p.replace('/','');
 const dig=p=>p.includes('JPY')?3:p.startsWith('XAU')?2:5;
@@ -191,8 +191,8 @@ function local(){
   return o.map(c=>({time:c.time,open:c.open+shift,high:c.high+shift,low:c.low+shift,close:c.close+shift}));
 }
 async function real(){
-  const u='https://biquote.io/api/'+sym(st.pair)+'/ohlc?interval='+st.tf+'m&limit='+N;
-  const r=await fetch(u);
+  const u='https://biquote.io/api/'+sym(st.pair)+'/ohlc?interval='+st.tf+'m&limit='+N+'&_='+Date.now();
+  const r=await fetch(u,{cache:'no-store'});
   if(!r.ok)throw new Error('HTTP '+r.status);
   const j=await r.json();
   if(!j||!Array.isArray(j.bars)||!j.bars.length)throw new Error(j&&j.message||'no bars');
@@ -293,8 +293,11 @@ function panel(a,c){
     '<details class="volet" data-v="levels"'+(st.volets.levels?' open':'')+'><summary>Levels</summary><div class="body">'+levels+'</div></details>'+
     '<details class="volet" data-v="market"'+(st.volets.market?' open':'')+'><summary>Market</summary><div class="body">'+market+'</div></details>';
 }
-async function load(){
-  const b=$('#go');b.disabled=true;b.textContent='Loading…';
+async function load(quiet){
+  if(busy)return;
+  busy=true;
+  const b=$('#go');
+  if(!quiet){b.disabled=true;b.textContent='Loading…'}
   let c=null;live=false;
   try{c=await real();live=true}catch(e){console.warn('biquote:',e.message)}
   if(!c){c=local()}
@@ -311,6 +314,7 @@ async function load(){
   else if(followLive)ts.scrollToRealTime();
   status();
   b.disabled=false;b.textContent='Refresh';
+  busy=false;
 }
 const sel=$('#pair');
 PAIRS.forEach(p=>{const o=document.createElement('option');o.value=p;o.textContent=p;sel.appendChild(o)});
@@ -321,7 +325,7 @@ document.querySelectorAll('.seg button[data-tf]').forEach(bt=>bt.onclick=()=>{
   document.querySelectorAll('.seg button[data-tf]').forEach(x=>x.classList.toggle('on',x===bt));
   load();
 });
-$('#go').onclick=load;
+$('#go').onclick=()=>load();
 $('#toggle').onclick=()=>{st.panel=!st.panel;$('#main').classList.toggle('hide',!st.panel)};
 $('#panel').addEventListener('click',e=>{
   const all=e.target.closest('#copyall');
@@ -333,7 +337,7 @@ $('#panel').addEventListener('toggle',e=>{
   const d=e.target.closest('.volet');
   if(d&&d.dataset.v){st.volets[d.dataset.v]=d.open}
 },true);
-setInterval(()=>{if(!document.hidden)load()},15000);
+setInterval(()=>{if(!document.hidden)load(true)},EVERY);
 load();
 </script>
 </body>
