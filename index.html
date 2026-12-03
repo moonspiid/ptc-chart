@@ -140,7 +140,7 @@ footer .src{margin-left:auto}
 <script>
 'use strict';
 const PAIRS='EUR/USD,GBP/USD,USD/JPY,USD/CHF,AUD/USD,USD/CAD,NZD/USD,EUR/GBP,EUR/JPY,GBP/JPY,XAU/USD'.split(',');
-const N=300,LAST='ptc_last_',EVERY=5000;
+const N=300,LAST='ptc_last_',EVERY=0;
 const st={pair:PAIRS[0],tf:5,panel:true,volets:{levels:true,market:true}};
 let lastA=null,live=false,busy=false;
 const $=s=>document.querySelector(s);
@@ -337,7 +337,7 @@ $('#panel').addEventListener('toggle',e=>{
   const d=e.target.closest('.volet');
   if(d&&d.dataset.v){st.volets[d.dataset.v]=d.open}
 },true);
-setInterval(()=>{if(!document.hidden)load(true)},EVERY);
+if(EVERY>0)setInterval(()=>{if(!document.hidden)load(true)},EVERY);
 load();
 </script>
 </body>
