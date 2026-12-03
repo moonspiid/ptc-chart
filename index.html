@@ -104,6 +104,28 @@ footer a{color:var(--accent);text-decoration:none}
 footer a:hover{text-decoration:underline}
 footer .src{margin-left:auto}
 #updated{color:#6e7681}
+#cds{display:inline-flex;align-items:center;gap:6px}
+.cd{
+  display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--muted);
+  background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:4px 9px;
+  font-variant-numeric:tabular-nums;white-space:nowrap;
+}
+.cd em{font-style:normal;font-size:10px;letter-spacing:.06em;color:#6e7681}
+.cd b{font-weight:600;color:var(--text)}
+.cd.near{border-color:rgba(38,166,154,.45);background:rgba(38,166,154,.1)}
+.cd.near b{color:var(--up)}
+footer{flex-direction:column;align-items:stretch;gap:4px;padding:6px 14px}
+.frow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0}
+.frow.bottom{padding-top:4px;border-top:1px solid rgba(255,255,255,.04)}
+.cc{color:#6e7681;white-space:nowrap}
+.social{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.social a{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+#donate{
+  margin-left:auto;font-size:11px;padding:3px 10px;border-radius:999px;color:#9ecbff;
+  border:1px solid rgba(88,166,255,.35);background:rgba(88,166,255,.12);letter-spacing:.02em;
+}
+#donate:hover{background:rgba(88,166,255,.2)}
+#donate.copied{border-color:var(--up);color:var(--up);background:rgba(38,166,154,.16)}
 ::-webkit-scrollbar{width:9px;height:9px}
 ::-webkit-scrollbar-thumb{background:#2a3544;border-radius:9px}
 ::-webkit-scrollbar-track{background:transparent}
@@ -126,6 +148,10 @@ footer .src{margin-left:auto}
     <button data-tf="15" type="button">15 min</button>
     <button id="go" type="button">Refresh</button>
   </div>
+  <div id="cds" aria-label="Time left before the candle closes">
+    <span class="cd" title="Time left on the 5-minute candle"><em>M5</em><b id="cd5">--:--</b></span>
+    <span class="cd" title="Time left on the 15-minute candle"><em>M15</em><b id="cd15">--:--</b></span>
+  </div>
   <span id="status"><i></i><span id="statusText">connecting…</span></span>
   <button id="toggle" type="button" title="Hide / show panel" aria-label="Hide or show panel">▤</button>
 </header>
@@ -134,8 +160,19 @@ footer .src{margin-left:auto}
   <aside id="panel"></aside>
 </main>
 <footer>
-  <span id="updated"></span>
-  <a class="src" href="https://biquote.io" target="_blank" rel="noopener">Data by biquote.io</a>
+  <div class="frow">
+    <span id="updated"></span>
+    <a class="src" href="https://biquote.io" target="_blank" rel="noopener">Data by biquote.io</a>
+  </div>
+  <div class="frow bottom">
+    <span class="cc">© 2026 PTC Chart · MIT licence</span>
+    <nav class="social" aria-label="Social links">
+      <a href="https://github.com/moonspiid/ptc-chart" target="_blank" rel="noopener" title="Source code on GitHub">GitHub</a>
+      <a href="https://github.com/moonspiid" target="_blank" rel="noopener" title="moonspiid on GitHub">@moonspiid</a>
+      <a href="https://moonspiid.github.io/ptc-chart/" target="_blank" rel="noopener" title="Open the app">App</a>
+    </nav>
+    <button id="donate" type="button" title="Copy the USDT (EVM) address">♥ Donate USDT</button>
+  </div>
 </footer>
 <script>
 'use strict';
@@ -368,6 +405,23 @@ document.addEventListener('touchend',e=>{
   if(now-lastTap<300)e.preventDefault();
   lastTap=now;
 },{passive:false});
+const DONATE='0xA2700896E16BE762467D458F2b45260f8FAC9F3e';
+const CD=[5,15];
+const pad2=n=>String(n).padStart(2,'0');
+function countdown(){
+  const now=Date.now();
+  for(const m of CD){
+    const el=document.getElementById('cd'+m);
+    if(!el)continue;
+    const span=m*60000,left=span-(now%span),s=Math.max(0,Math.ceil(left/1000));
+    const txt=pad2(Math.floor(s/60))+':'+pad2(s%60);
+    if(el.textContent!==txt)el.textContent=txt;
+    el.parentElement.classList.toggle('near',s<=10);
+  }
+}
+countdown();
+setInterval(()=>{if(!document.hidden)countdown()},250);
+$('#donate').onclick=e=>{const el=e.currentTarget;el.title=DONATE;copyText(DONATE,el)};
 if(EVERY>0)setInterval(()=>{if(!document.hidden)load(true)},EVERY);
 setInterval(()=>{if(!document.hidden)tick()},POLL);
 load();
