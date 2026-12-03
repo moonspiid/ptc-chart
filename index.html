@@ -102,7 +102,6 @@ aside b{color:var(--text);font-variant-numeric:tabular-nums}
 .note{margin-top:9px;color:#6e7681}
 footer a{color:var(--accent);text-decoration:none}
 footer a:hover{text-decoration:underline}
-footer .src{margin-left:auto}
 #updated{color:#6e7681}
 header{gap:7px;padding:7px 12px}
 #cds{display:inline-flex;align-items:center;gap:5px}
@@ -117,7 +116,6 @@ header{gap:7px;padding:7px 12px}
 .cd.near b{color:var(--up)}
 footer{align-items:center;gap:8px;padding:5px 12px;flex-wrap:nowrap;overflow:hidden}
 footer .cc{color:#6e7681;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-footer .src{margin-left:0;white-space:nowrap;color:#6e7681}
 .social{display:flex;align-items:center;gap:1px;margin-left:auto;flex:0 0 auto}
 .social a{
   display:inline-flex;align-items:center;justify-content:center;width:26px;height:24px;padding:0;
@@ -137,7 +135,7 @@ footer .src{margin-left:0;white-space:nowrap;color:#6e7681}
   footer{gap:6px;padding:5px 10px}
   #updated{display:none}
   .cc{font-size:10.5px}
-  select{flex:1 1 96px}
+  select{flex:1 1 78px;font-size:12px;padding:5px 7px}
   .seg button{padding:5px 9px;font-size:12px}
   .cd{padding:2px 6px;font-size:10px}
   #status{padding:4px 7px}
@@ -149,8 +147,9 @@ footer .src{margin-left:0;white-space:nowrap;color:#6e7681}
 }
 @media(max-width:430px){
   #status{display:none}
-  select{flex:1 1 86px}
-  .seg button{padding:5px 8px}
+  select{flex:1 1 66px;font-size:11.5px;padding:5px 5px}
+  .seg button{padding:5px 7px}
+  .cd{padding:2px 5px;font-size:9.5px}
   footer{padding:4px 10px}
 }
 </style>
@@ -159,6 +158,7 @@ footer .src{margin-left:0;white-space:nowrap;color:#6e7681}
 <header>
   <h1>PTC <span>Chart</span></h1>
   <select id="pair"></select>
+  <select id="pair2" aria-label="More markets"></select>
   <div class="seg">
     <button data-tf="5" class="on" type="button">5 min</button>
     <button data-tf="15" type="button">15 min</button>
@@ -178,7 +178,6 @@ footer .src{margin-left:0;white-space:nowrap;color:#6e7681}
 <footer>
   <span id="updated"></span>
   <span class="cc">© 2026 PTC Chart · MIT</span>
-  <a class="src" href="https://biquote.io" target="_blank" rel="noopener" title="Data by biquote.io">biquote.io</a>
   <nav class="social" aria-label="Links">
     <a href="https://github.com/moonspiid/ptc-chart" target="_blank" rel="noopener" title="GitHub — source code" aria-label="GitHub repository"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
     <a href="https://x.com/moonspiid" target="_blank" rel="noopener" title="@moonspiid on X" aria-label="moonspiid on X"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M12.6 1.5h2.3l-5 5.7 5.9 7.3h-4.6l-3.6-4.5-4.1 4.5H1.2l5.4-6.1L1 1.5h4.7l3.3 4.2 3.6-4.2zm-.8 11.6h1.3L4.3 2.8H2.9l8.9 10.3z"/></svg></a>
@@ -188,13 +187,16 @@ footer .src{margin-left:0;white-space:nowrap;color:#6e7681}
 <script>
 'use strict';
 const PAIRS='EUR/USD,GBP/USD,USD/JPY,USD/CHF,AUD/USD,USD/CAD,NZD/USD,EUR/GBP,EUR/JPY,GBP/JPY,XAU/USD'.split(',');
+const MORE='BTC/USD,ETH/USD,SOL/USD,XRP/USD,XAG/USD,US500,UK100'.split(',');
 const N=300,LAST='ptc_last_',EVERY=0,POLL=2000;
 const st={pair:PAIRS[0],tf:5,panel:true,volets:{levels:true,market:true}};
 let lastA=null,live=false,busy=false,lastBar=null;
 const $=s=>document.querySelector(s);
+const SPEC={'BTC/USD':[2,1],'ETH/USD':[2,1],'SOL/USD':[3,0.01],'XRP/USD':[5,0.0001],'XAG/USD':[3,0.001],'US500':[2,0.1],'UK100':[2,0.1]};
 const sym=p=>p.replace('/','');
-const dig=p=>p.includes('JPY')?3:p.startsWith('XAU')?2:5;
-const pip=p=>p.includes('JPY')?0.01:p.startsWith('XAU')?0.1:0.0001;
+const dig=p=>SPEC[p]?SPEC[p][0]:(p.includes('JPY')?3:p.startsWith('XAU')?2:5);
+const pip=p=>SPEC[p]?SPEC[p][1]:(p.includes('JPY')?0.01:p.startsWith('XAU')?0.1:0.0001);
+const unit=p=>PAIRS.includes(p)?'pips':'pts';
 const f=(n,p)=>n.toFixed(dig(p));
 const chart=LightweightCharts.createChart($('#chart'),{
   autoSize:true,
@@ -223,7 +225,7 @@ function applyPrec(){
 chart.timeScale().subscribeVisibleLogicalRangeChange(applyPrec);
 function rnd(seed){let a=seed;return()=>{a=(a+0x6D2B79F5)|0;let t=Math.imul(a^(a>>>15),1|a);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296}}
 function hash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
-function fallbackBase(p){return p.includes('JPY')?155:p.startsWith('XAU')?3650:1.085}
+function fallbackBase(p){return {'BTC/USD':69000,'ETH/USD':2400,'SOL/USD':150,'XRP/USD':1.2,'XAG/USD':32,'US500':5800,'UK100':8400}[p]||(p.includes('JPY')?155:p.startsWith('XAU')?3650:1.085)}
 function local(){
   const anchor=+localStorage.getItem(LAST+st.pair)||fallbackBase(st.pair);
   const r=rnd(hash(st.pair+st.tf)),step=st.tf*60,now=Math.floor(Date.now()/1000),
@@ -323,7 +325,7 @@ function panel(a,c){
     chg=(a.last-c[0].close)/c[0].close*100;
   const levels=
     '<div class="lvl"><span class="lbl">LIMIT ENTRY ('+(a.up?'BUY':'SELL')+')</span>'+btn('',f(a.entry,p),'entry')+'</div>'+
-    '<p class="hint">'+Math.abs(dist).toFixed(1)+' pips from price — click a value to copy it</p>'+
+    '<p class="hint">'+Math.abs(dist).toFixed(1)+' '+unit(p)+' from price — click a value to copy it</p>'+
     '<div class="lvl"><span class="lbl">Stop loss (SL)</span>'+btn('down',f(a.stop,p),'SL')+'</div>'+
     '<div class="lvl"><span class="lbl">Take profit (TP)</span>'+btn('up',f(a.target,p),'TP')+'</div>'+
     '<button id="copyall" type="button">Copy order ticket</button>';
@@ -331,10 +333,10 @@ function panel(a,c){
     '<div class="row"><span>Last price</span><b id="lastpx">'+f(a.last,p)+'</b></div>'+
     '<div class="row"><span>Change</span><b class="'+(chg>=0?'up':'down')+'">'+((chg>=0?'+':'')+chg.toFixed(2))+' %</b></div>'+
     '<div class="row"><span>Trend (EMA 20)</span><b class="'+(a.up?'up':'down')+'">'+(a.up?'bullish':'bearish')+'</b></div>'+
-    '<div class="row"><span>Risk / R:R</span><b>'+Math.abs((a.entry-a.stop)/pi).toFixed(1)+' pips · 1:2</b></div>'+
+    '<div class="row"><span>Risk / R:R</span><b>'+Math.abs((a.entry-a.stop)/pi).toFixed(1)+' '+unit(p)+' · 1:2</b></div>'+
     '<div class="row"><span>Limit validity</span><b>~30 bars</b></div>'+
     '<div class="row"><span>Backtest (gold)</span><b>+0.42 to +0.55 R/trade</b></div>'+
-    '<div class="row"><span>ATR 14</span><b>'+(a.atr/pi).toFixed(1)+' pips</b></div>'+
+    '<div class="row"><span>ATR 14</span><b>'+(a.atr/pi).toFixed(1)+' '+unit(p)+'</b></div>'+
     '<div class="row"><span>40-bar range</span><b>'+f(a.lo,p)+' – '+f(a.hi,p)+'</b></div>'+
     '<p class="note">Entry = limit at the EMA 20 (at least 0.25x ATR away from price) in the direction of the trend, stop 1.5x ATR, take profit 1:2. Backtested on 60 days of gold M5/M15 and 2 years of H1.</p>';
   $('#panel').innerHTML=
@@ -384,10 +386,18 @@ async function tick(){
     if(el)el.textContent=f(px,st.pair);
   }catch(e){}
 }
-const sel=$('#pair');
-PAIRS.forEach(p=>{const o=document.createElement('option');o.value=p;o.textContent=p;sel.appendChild(o)});
+const sel=$('#pair'),sel2=$('#pair2');
+function fill(el,list,ph){
+  el.innerHTML='';
+  if(ph){const o=document.createElement('option');o.value='';o.textContent=ph;el.appendChild(o)}
+  list.forEach(p=>{const o=document.createElement('option');o.value=p;o.textContent=p;el.appendChild(o)});
+}
+function setPair(p){st.pair=p;fitted=false;lastBar=null;load()}
+fill(sel,PAIRS,'Forex');
+fill(sel2,MORE,'More');
 sel.value=st.pair;
-sel.onchange=()=>{st.pair=sel.value;fitted=false;lastBar=null;load()};
+sel.onchange=()=>{if(!sel.value)return;sel2.value='';setPair(sel.value)};
+sel2.onchange=()=>{if(!sel2.value)return;sel.value='';setPair(sel2.value)};
 document.querySelectorAll('.seg button[data-tf]').forEach(bt=>bt.onclick=()=>{
   st.tf=+bt.dataset.tf;fitted=false;lastBar=null;
   document.querySelectorAll('.seg button[data-tf]').forEach(x=>x.classList.toggle('on',x===bt));
