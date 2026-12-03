@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>PTC Chart</title>
+  <rect width="512" height="512" fill="#0b0e14"/>
+  <g transform="translate(256 256) scale(0.66) translate(-256 -256)">
+    <rect x="44" y="44" width="424" height="424" rx="82" fill="none" stroke="#222b38" stroke-width="6"/>
+    <g stroke="#58a6ff" stroke-width="10" stroke-linecap="round">
+      <path d="M79 161h38M156 161h38M233 161h38M310 161h38M387 161h46"/>
+    </g>
+    <g stroke-linecap="round">
+      <line x1="136" y1="279" x2="136" y2="407" stroke="#26a69a" stroke-width="10"/>
+      <rect x="109" y="307" width="54" height="69" rx="11" fill="#26a69a"/>
+      <line x1="207" y1="223" x2="207" y2="381" stroke="#ef5350" stroke-width="10"/>
+      <rect x="180" y="248" width="54" height="103" rx="11" fill="#ef5350"/>
+      <line x1="279" y1="177" x2="279" y2="325" stroke="#26a69a" stroke-width="10"/>
+      <rect x="252" y="202" width="54" height="92" rx="11" fill="#26a69a"/>
+      <line x1="351" y1="131" x2="351" y2="269" stroke="#26a69a" stroke-width="10"/>
+      <rect x="324" y="156" width="54" height="82" rx="11" fill="#26a69a"/>
+    </g>
+  </g>
+</svg>
