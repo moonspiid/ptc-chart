@@ -3,7 +3,7 @@
 <p>
   <img alt="forex, 5m and 15m" src="https://img.shields.io/badge/forex-5m%20%2F%2015m-ff2d8f?labelColor=30363d">
   <img alt="limit entry, SL and TP" src="https://img.shields.io/badge/levels-entry%20%C2%B7%20SL%20%C2%B7%20TP-2ea043?labelColor=30363d">
-  <img alt="twelve pairs" src="https://img.shields.io/badge/pairs-12-1f6feb?labelColor=30363d">
+  <img alt="eighteen markets" src="https://img.shields.io/badge/markets-18-1f6feb?labelColor=30363d">
   <img alt="no build step" src="https://img.shields.io/badge/build-none-8957e5?labelColor=30363d">
   <br>
   <img alt="no API key" src="https://img.shields.io/badge/key-none-3fb950?labelColor=30363d">
@@ -12,7 +12,7 @@
   <img alt="price, free" src="https://img.shields.io/badge/price-free-2ea043?labelColor=30363d">
 </p>
 
-**One forex chart, twelve pairs, and a limit order already worked out.** Pick a pair, read the entry, the stop and the target, copy the ticket.
+**One chart, eighteen markets, and a limit order already worked out.** Pick a pair, read the entry, the stop and the target, copy the ticket.
 
 <h3 align="center">
   <a href="https://moonspiid.github.io/ptc-chart/">▶️ Open the app</a>
@@ -41,11 +41,11 @@ A limit order needs three numbers, and none of them should be guessed: where you
 
 ## Features
 
-- **Twelve pairs, one selector** — EUR/USD, GBP/USD, USD/JPY, USD/CHF, AUD/USD, USD/CAD, NZD/USD, EUR/GBP, EUR/JPY, GBP/JPY and XAU/USD, on 5 or 15 minute candles.
+- **Eighteen markets, two selectors** — the first menu holds eleven forex pairs and gold (EUR/USD, GBP/USD, USD/JPY, USD/CHF, AUD/USD, USD/CAD, NZD/USD, EUR/GBP, EUR/JPY, GBP/JPY, XAU/USD), the second the popular ones (BTC/USD, ETH/USD, SOL/USD, XRP/USD, XAG/USD, US500, UK100), on 5 or 15 minute candles.
 - **A limit entry, not a market call** — the entry sits at the EMA 20, at least 0.25x ATR away from the current price, on the trend's side; the stop is 1.5x ATR on the other side and the target is 2R.
 - **Click any number to copy it** — entry, stop and target each copy with one tap, and **Copy order ticket** puts the whole thing on the clipboard as six plain lines.
 - **Live or sample, never an empty chart** — candles come from biquote.io; if the feed is blocked or offline, a deterministic series seeded by pair and timeframe fills in, and the pill in the header says `live feed` or `sample (feed offline)`.
-- **Refreshes itself** — every 15 seconds while the tab is visible, with the chart following the live edge unless you have scrolled back. The **Refresh** button is there for now.
+- **Manual refresh, live candles** — nothing reloads on its own: the **Refresh** button fetches the candles again, while the last candle keeps ticking with the live quote every 2 seconds. The M5 and M15 badges count down to the close of each candle.
 - **Levels drawn on the candles** — dashed entry, dotted stop and target lines with their prices on the right axis.
 - **Panel you can hide** — the ⬜ button collapses the levels sidebar; on a phone the panel moves below the chart instead.
 - **Dark by default** — tabular numerals, coloured green/red for direction, no theme switch to fiddle with.
@@ -53,7 +53,7 @@ A limit order needs three numbers, and none of them should be guessed: where you
 ## Quick start
 
 1. Open **[the online version](https://moonspiid.github.io/ptc-chart/)** (or `index.html` from this repository; double-clicking the file works).
-2. Pick a pair and **5 min** or **15 min** at the top.
+2. Pick a pair from either menu and **5 min** or **15 min** at the top.
 3. Read the **Levels** block: click the entry, SL or TP value to copy it, or hit **Copy order ticket** for all of them at once.
 
 No key, no sign-in, nothing to configure. The pair and its last close are kept in `localStorage`, so the page reopens where you left it.
@@ -67,10 +67,10 @@ No key, no sign-in, nothing to configure. The pair and its last close are kept i
 | Take profit (TP) | 2x the distance to the stop (1:2) |
 | Last price / Change | Latest close and the % move across the visible candles |
 | Trend (EMA 20) | Price above or below the 20-period EMA: bullish or bearish |
-| Risk / R:R | Distance from entry to stop, in pips, and the fixed 1:2 ratio |
+| Risk / R:R | Distance from entry to stop, in pips (points on crypto and indices), and the fixed 1:2 ratio |
 | Limit validity | Roughly 30 bars before the setup is stale |
 | Backtest (gold) | Static reference result for gold M5/M15 over 60 days and H1 over 2 years |
-| ATR 14 | Average true range in pips, the unit the stop is built from |
+| ATR 14 | Average true range in pips (points on crypto and indices), the unit the stop is built from |
 | 40-bar range | Highest high and lowest low of the last 40 candles |
 
 ## How it works
@@ -119,6 +119,8 @@ This is a plain EVM address, so **the same address works on every EVM network**.
 | Optimism | USDT |
 
 Two rules: send **USDT only** (another token sent to this address cannot be recovered), and keep a little of the network's own coin (BNB, ETH, POL) in your wallet to pay the transfer fee. A non-EVM network such as Tron (TRC20) uses a different address format, so nothing sent there reaches this one.
+
+Elsewhere: **[X @moonspiid](https://x.com/moonspiid)** . **[GitHub @moonspiid](https://github.com/moonspiid)** . **[the app](https://moonspiid.github.io/ptc-chart/)**
 
 ## License
 
