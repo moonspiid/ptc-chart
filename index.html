@@ -224,10 +224,14 @@ function freshBars(c){
   return now-(c[c.length-1].time+step)<=step*2;
 }
 function marketClosed(j){return !!(j&&(j.stale||j.marketClosed||j.closed||j.isMarketOpen===false||j.marketState==='closed'))}
+// biquote.io /ohlc returns newest-first bars and includes the forming candle with isOpen:true.
 function closedBars(c){
   if(c.some(b=>b.isOpen===true))return c.filter(b=>!b.isOpen);
   const step=st.tf*60,slot=Math.floor(Date.now()/1000/step)*step;
   return c.length&&c[c.length-1].time>=slot?c.slice(0,-1):c.slice();
+}
+function newCandleSince(slot,closedBar){
+  return !closedBar||slot>closedBar.time+st.tf*60;
 }
 const st={pair:PAIRS[0],tf:5,panel:true,volets:{levels:true,market:true}};
 let lastA=null,mode='sample',staleReason='',quoteBroken=false,busy=false,lastBar=null,lastClosedBar=null,levelsStale=false;
@@ -495,7 +499,7 @@ async function tick(){
       const cached=lastReal();
       if(cached&&freshBars(cached)){mode='live';staleReason=''}
     }
-    if(lastClosedBar&&slot>lastClosedBar.time+step)levelsStale=true;
+    if(newCandleSince(slot,lastClosedBar))levelsStale=true;
     status();
   }catch(e){
     if(mySeq===seq){quoteBroken=true;console.warn('quote:',e.message);status()}
