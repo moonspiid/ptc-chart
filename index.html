@@ -483,7 +483,6 @@ async function tick(){
     const px=+(j.last>0?j.last:j.mid);
     if(!isFinite(px)||px<=0)throw new Error('bad quote');
     const step=st.tf*60,now=Math.floor(Date.now()/1000),slot=now-(now%step);
-    if(slot-lastBar.time>step*2)throw new Error('stale candles');
     const rolled=slot>lastBar.time;
     lastBar=rolled
       ?{time:slot,open:px,high:px,low:px,close:px}
@@ -491,9 +490,15 @@ async function tick(){
     ser.update(lastBar);
     const el=$('#lastpx');
     if(el)el.textContent=f(px,st.pair);
-    if(rolled){levelsStale=true;status()}
+    quoteBroken=false;
+    if(mode==='stale'){
+      const cached=lastReal();
+      if(cached&&freshBars(cached)){mode='live';staleReason=''}
+    }
+    if(lastClosedBar&&slot>lastClosedBar.time+step)levelsStale=true;
+    status();
   }catch(e){
-    if(mySeq===seq&&mode==='live'){mode='stale';staleReason='cotation interrompue';console.warn('quote:',e.message);status()}
+    if(mySeq===seq){quoteBroken=true;console.warn('quote:',e.message);status()}
   }finally{
     inflight.delete(ac);ticking=false;
   }
