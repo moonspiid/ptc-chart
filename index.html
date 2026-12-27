@@ -204,11 +204,21 @@ const MORE='BTC/USD,ETH/USD,SOL/USD,XRP/USD,XAG/USD,US500,UK100'.split(',');
 const N=300,LAST='ptc_last_',EVERY=0,POLL=2000;
 const st={pair:PAIRS[0],tf:5,panel:true,volets:{levels:true,market:true}};
 let lastA=null,live=false,busy=false,lastBar=null;
-let seq=0,loadCtrl=null,tickCtrl=null;
+let seq=0,loadCtrl=null,tickCtrl=null,ticking=false;
+const TIMEOUT=8000;
 function cancelPending(){
   seq++;
-  if(loadCtrl){loadCtrl.abort();loadCtrl=null}
-  if(tickCtrl){tickCtrl.abort();tickCtrl=null}
+  if(loadCtrl)loadCtrl.abort();
+  if(tickCtrl)tickCtrl.abort();
+}
+function fetchTimed(url,outer){
+  const ac=new AbortController(),stop=()=>ac.abort();
+  if(outer){if(outer.aborted)ac.abort();else outer.addEventListener('abort',stop,{once:true})}
+  const t=setTimeout(stop,TIMEOUT);
+  return fetch(url,{cache:'no-store',signal:ac.signal}).finally(()=>{
+    clearTimeout(t);
+    if(outer)outer.removeEventListener('abort',stop);
+  });
 }
 const $=s=>document.querySelector(s);
 const SPEC={'BTC/USD':[2,1],'ETH/USD':[2,1],'SOL/USD':[3,0.01],'XRP/USD':[5,0.0001],'XAG/USD':[3,0.001],'US500':[2,0.1],'UK100':[2,0.1]};
@@ -261,7 +271,7 @@ function local(){
 }
 async function real(signal){
   const u='https://biquote.io/api/'+sym(st.pair)+'/ohlc?interval='+st.tf+'m&limit='+N+'&_='+Date.now();
-  const r=await fetch(u,{cache:'no-store',signal});
+  const r=await fetchTimed(u,signal);
   if(!r.ok)throw new Error('HTTP '+r.status);
   const j=await r.json();
   if(!j||!Array.isArray(j.bars)||!j.bars.length)throw new Error(j&&j.message||'no bars');
@@ -370,31 +380,36 @@ async function load(quiet){
   const b=$('#go');
   if(!quiet){b.disabled=true;b.textContent='Loading…'}
   let c=null;live=false;
-  try{c=await real(ac.signal);live=true}catch(e){if(mySeq===seq)console.warn('biquote:',e.message)}
-  if(mySeq!==seq)return;
-  if(!c){c=local()}
-  try{localStorage.setItem(LAST+st.pair,String(c[c.length-1].close))}catch(e){}
-  applyPrec();
-  const ts=chart.timeScale(),vis=ts.getVisibleLogicalRange(),
-    followLive=!vis||vis.to>=barCount-2;
-  ser.setData(c);
-  barCount=c.length;
-  lastBar={time:c[c.length-1].time,open:c[c.length-1].open,high:c[c.length-1].high,low:c[c.length-1].low,close:c[c.length-1].close};
-  const a=analyse(c);
-  draw(a);
-  panel(a,c);
-  if(!fitted){ts.fitContent();fitted=true}
-  else if(followLive)ts.scrollToRealTime();
-  status();
-  b.disabled=false;b.textContent='Refresh';
-  busy=false;
+  try{
+    try{c=await real(ac.signal);live=true}catch(e){if(mySeq===seq)console.warn('biquote:',e.message)}
+    if(mySeq!==seq)return;
+    if(!c){c=local()}
+    try{localStorage.setItem(LAST+st.pair,String(c[c.length-1].close))}catch(e){}
+    applyPrec();
+    const ts=chart.timeScale(),vis=ts.getVisibleLogicalRange(),
+      followLive=!vis||vis.to>=barCount-2;
+    ser.setData(c);
+    barCount=c.length;
+    lastBar={time:c[c.length-1].time,open:c[c.length-1].open,high:c[c.length-1].high,low:c[c.length-1].low,close:c[c.length-1].close};
+    const a=analyse(c);
+    draw(a);
+    panel(a,c);
+    if(!fitted){ts.fitContent();fitted=true}
+    else if(followLive)ts.scrollToRealTime();
+    status();
+  }finally{
+    if(mySeq===seq){
+      busy=false;loadCtrl=null;
+      b.disabled=false;b.textContent='Refresh';
+    }
+  }
 }
 async function tick(){
-  if(busy||!lastBar)return;
+  if(busy||ticking||!lastBar)return;
   const mySeq=seq,ac=new AbortController();
-  tickCtrl=ac;
+  tickCtrl=ac;ticking=true;
   try{
-    const r=await fetch('https://biquote.io/api/'+sym(st.pair)+'?_='+Date.now(),{cache:'no-store',signal:ac.signal});
+    const r=await fetchTimed('https://biquote.io/api/'+sym(st.pair)+'?_='+Date.now(),ac.signal);
     if(mySeq!==seq)return;
     if(!r.ok)return;
     const j=await r.json();
@@ -410,7 +425,9 @@ async function tick(){
     ser.update(lastBar);
     const el=$('#lastpx');
     if(el)el.textContent=f(px,st.pair);
-  }catch(e){}
+  }catch(e){}finally{
+    if(tickCtrl===ac){tickCtrl=null;ticking=false}
+  }
 }
 const sel=$('#pair'),sel2=$('#pair2');
 function fill(el,list,ph){
