@@ -190,7 +190,7 @@ footer .cc{color:#6e7681;white-space:nowrap;overflow:hidden;text-overflow:ellips
   <span id="status"><i></i><span id="statusText">connecting…</span></span>
   <button id="toggle" type="button" title="Hide / show panel" aria-label="Hide or show panel">▤</button>
 </header>
-<div id="samplewarn" role="alert" hidden>⚠ Sample data — feed offline. Copying is disabled.</div>
+<div id="samplewarn" role="alert" hidden>⚠ Sample or stale data — feed unavailable. Copying is disabled.</div>
 <main id="main">
   <div id="chartwrap"><div id="chart"></div></div>
   <aside id="panel"></aside>
@@ -209,7 +209,13 @@ footer .cc{color:#6e7681;white-space:nowrap;overflow:hidden;text-overflow:ellips
 'use strict';
 const PAIRS='EUR/USD,GBP/USD,USD/JPY,USD/CHF,AUD/USD,USD/CAD,NZD/USD,EUR/GBP,EUR/JPY,GBP/JPY,XAU/USD'.split(',');
 const MORE='BTC/USD,ETH/USD,SOL/USD,XRP/USD,XAG/USD,US500,UK100'.split(',');
-const N=300,LAST='ptc_last_',EVERY=0,POLL=2000;
+const N=300,LAST='ptc_last_',EVERY=0,POLL=2000,MAX_QUOTE_AGE=120;
+function freshBars(c){
+  if(!c.length)return false;
+  const step=st.tf*60,now=Math.floor(Date.now()/1000);
+  return now-(c[c.length-1].time+step)<=step*2;
+}
+function marketClosed(j){return !!(j&&(j.stale||j.marketClosed||j.closed||j.isMarketOpen===false))}
 const st={pair:PAIRS[0],tf:5,panel:true,volets:{levels:true,market:true}};
 let lastA=null,live=false,busy=false,lastBar=null;
 let seq=0,ticking=false;
@@ -291,7 +297,9 @@ async function real(signal){
     seen.add(t);out.push({time:t,open:o,high:h,low:l,close:c});
   });
   out.sort((a,b)=>a.time-b.time);
-  if(out.length<40)throw new Error('not enough data');
+  if(out.length<41)throw new Error('not enough data');
+  if(marketClosed(j))throw new Error('market closed / stale');
+  if(!freshBars(out))throw new Error('stale candles');
   return out;
 }
 function ema(a,n){const k=2/(n+1);let e=a[0];const o=[e];for(let i=1;i<a.length;i++){e=a[i]*k+e*(1-k);o.push(e)}return o}
@@ -420,10 +428,11 @@ async function tick(){
     const j=await fetchJson('https://biquote.io/api/'+sym(st.pair)+'?_='+Date.now(),ac.signal);
     if(mySeq!==seq)return;
     const age=+j.quoteAgeSeconds||0;
-    if(j.stale||age>120)throw new Error('stale quote');
+    if(marketClosed(j)||age>MAX_QUOTE_AGE)throw new Error('stale quote');
     const px=+(j.last>0?j.last:j.mid);
     if(!isFinite(px)||px<=0)throw new Error('bad quote');
     const step=st.tf*60,now=Math.floor(Date.now()/1000),slot=now-(now%step);
+    if(slot-lastBar.time>step*2)throw new Error('stale candles');
     lastBar=slot>lastBar.time
       ?{time:slot,open:px,high:px,low:px,close:px}
       :{time:lastBar.time,open:lastBar.open,high:Math.max(lastBar.high,px),low:Math.min(lastBar.low,px),close:px};
