@@ -111,6 +111,11 @@ aside b{color:var(--text);font-variant-numeric:tabular-nums}
   color:#e3b341;background:rgba(210,153,34,.16);border-bottom:1px solid rgba(210,153,34,.45);
 }
 #samplewarn[hidden]{display:none}
+#refreshwarn{
+  flex:0 0 auto;padding:6px 12px;text-align:center;font-size:12px;font-weight:600;
+  color:#9ecbff;background:rgba(88,166,255,.14);border-bottom:1px solid rgba(88,166,255,.4);
+}
+#refreshwarn[hidden]{display:none}
 #copyall.copied{background:rgba(38,166,154,.16);border-color:var(--up);color:var(--up)}
 .hint,.note{font-size:11px;line-height:1.45;margin:0}
 .hint{margin-top:4px;color:#6e7681}
@@ -191,6 +196,7 @@ footer .cc{color:#6e7681;white-space:nowrap;overflow:hidden;text-overflow:ellips
   <button id="toggle" type="button" title="Hide / show panel" aria-label="Hide or show panel">▤</button>
 </header>
 <div id="samplewarn" role="alert" hidden>⚠ Sample or stale data — feed unavailable. Copying is disabled.</div>
+<div id="refreshwarn" role="alert" hidden>⚠ Niveaux à actualiser — cliquez sur Refresh pour recalculer les niveaux.</div>
 <main id="main">
   <div id="chartwrap"><div id="chart"></div></div>
   <aside id="panel"></aside>
@@ -217,7 +223,7 @@ function freshBars(c){
 }
 function marketClosed(j){return !!(j&&(j.stale||j.marketClosed||j.closed||j.isMarketOpen===false))}
 const st={pair:PAIRS[0],tf:5,panel:true,volets:{levels:true,market:true}};
-let lastA=null,live=false,busy=false,lastBar=null;
+let lastA=null,live=false,busy=false,lastBar=null,levelsStale=false;
 let seq=0,ticking=false;
 const inflight=new Set(),TIMEOUT=8000;
 function cancelPending(){seq++;inflight.forEach(c=>c.abort())}
@@ -362,9 +368,10 @@ function status(){
   s.classList.toggle('live',live);
   s.classList.toggle('sample',sample);
   $('#statusText').textContent=live?'live feed':'sample (feed offline)';
-  $('#updated').textContent='updated '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  if(!busy)$('#updated').textContent='updated '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'});
   $('#samplewarn').hidden=!sample;
-  $('#panel').querySelectorAll('.copy,#copyall').forEach(b=>{b.disabled=sample});
+  $('#refreshwarn').hidden=!levelsStale;
+  $('#panel').querySelectorAll('.copy,#copyall').forEach(b=>{b.disabled=busy||sample||levelsStale});
 }
 function panel(a,c){
   lastA=a;const p=st.pair,pi=pip(p),dist=(a.last-a.entry)/pi,
@@ -391,7 +398,7 @@ function panel(a,c){
 async function load(quiet){
   cancelPending();
   const mySeq=seq,ac=track(new AbortController());
-  busy=true;
+  busy=true;levelsStale=false;status();
   const b=$('#go');
   if(!quiet){b.disabled=true;b.textContent='Loading…'}
   let c=null;live=false;
@@ -411,12 +418,12 @@ async function load(quiet){
     panel(a,c);
     if(!fitted){ts.fitContent();fitted=true}
     else if(followLive)ts.scrollToRealTime();
-    status();
   }finally{
     inflight.delete(ac);
     if(mySeq===seq){
       busy=false;
       b.disabled=false;b.textContent='Refresh';
+      status();
     }
   }
 }
@@ -433,12 +440,14 @@ async function tick(){
     if(!isFinite(px)||px<=0)throw new Error('bad quote');
     const step=st.tf*60,now=Math.floor(Date.now()/1000),slot=now-(now%step);
     if(slot-lastBar.time>step*2)throw new Error('stale candles');
-    lastBar=slot>lastBar.time
+    const rolled=slot>lastBar.time;
+    lastBar=rolled
       ?{time:slot,open:px,high:px,low:px,close:px}
       :{time:lastBar.time,open:lastBar.open,high:Math.max(lastBar.high,px),low:Math.min(lastBar.low,px),close:px};
     ser.update(lastBar);
     const el=$('#lastpx');
     if(el)el.textContent=f(px,st.pair);
+    if(rolled){levelsStale=true;status()}
   }catch(e){
     if(mySeq===seq&&live){live=false;console.warn('quote:',e.message);status()}
   }finally{
@@ -469,7 +478,7 @@ document.querySelectorAll('.seg button[data-tf]').forEach(bt=>bt.onclick=()=>{
 $('#go').onclick=()=>load();
 $('#toggle').onclick=()=>{st.panel=!st.panel;$('#main').classList.toggle('hide',!st.panel)};
 $('#panel').addEventListener('click',e=>{
-  if(!live)return;
+  if(busy||!live||levelsStale)return;
   const all=e.target.closest('#copyall');
   if(all){copyText(orderText(),all);return}
   const b=e.target.closest('[data-copy]');
