@@ -34,15 +34,14 @@ self.addEventListener('fetch', e => {
   // Live market data must never be served from cache.
   if (url.hostname === 'biquote.io') return;
 
-  // App shell: network first, cached copy when offline.
+  // App shell: network first, cached copy when offline; only ok pages are cached.
   if (req.mode === 'navigate') {
     e.respondWith(
       fetch(req)
         .then(r => {
-          if (r && r.ok) {
-            const cp = r.clone();
-            caches.open(CACHE).then(c => c.put('./index.html', cp)).catch(() => {});
-          }
+          if (!r || !r.ok) return r;
+          const cp = r.clone();
+          caches.open(CACHE).then(c => c.put('./index.html', cp)).catch(() => {});
           return r;
         })
         .catch(() => caches.match('./index.html').then(r => r || caches.match('./')))
