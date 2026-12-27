@@ -532,6 +532,8 @@ $('#go').onclick=()=>load();
 $('#toggle').onclick=()=>{st.panel=!st.panel;$('#main').classList.toggle('hide',!st.panel)};
 $('#panel').addEventListener('click',e=>{
   if(busy||mode!=='live'||quoteBroken||levelsStale)return;
+  const step=st.tf*60,now=Math.floor(Date.now()/1000),slot=now-(now%step);
+  if(newCandleSince(slot,lastClosedBar)){levelsStale=true;status();return}
   const all=e.target.closest('#copyall');
   if(all){copyText(orderText(),all);return}
   const b=e.target.closest('[data-copy]');

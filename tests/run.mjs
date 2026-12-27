@@ -251,6 +251,40 @@ await test('6. Offline app shell + service worker caching rules', async () => {
   await c.close();
 });
 
+await test('7. Copy click re-checks newCandleSince() and refuses to copy on a closed candle', async () => {
+  const c = await ctx(); const page = await c.newPage();
+  mockFeed(page);
+  await page.goto(APP, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => mode === 'live' && !busy && !ticking);
+  await page.evaluate(() => { tick = () => {}; }); // isolate the click-time check from the poll timer
+
+  // Normal copy still works when no candle has closed since the levels were computed
+  await page.evaluate(() => navigator.clipboard.writeText('SENTINEL').catch(() => {}));
+  const expected = await page.getAttribute('#panel .copy', 'data-copy');
+  await page.click('#panel .copy');
+  check(await page.evaluate(() => navigator.clipboard.readText()) === expected, `copy works with fresh levels (${expected})`);
+
+  // A candle closes after the levels were computed, before any tick ran
+  await page.evaluate(() => { lastClosedBar.time -= 300; });
+  await page.evaluate(() => navigator.clipboard.writeText('SENTINEL').catch(() => {}));
+  await page.click('#panel .copy');
+  let s = await page.evaluate(async () => ({
+    levelsStale, refreshWarn: !$('#refreshwarn').hidden,
+    copies: [...document.querySelectorAll('#panel .copy,#copyall')].every(b => b.disabled),
+    clip: await navigator.clipboard.readText(),
+  }));
+  check(s.levelsStale && s.refreshWarn && s.copies && s.clip === 'SENTINEL', `copy click detects closed candle, blocks copy and flags refresh (${JSON.stringify(s)})`);
+
+  // Same guard on the "Copy order ticket" button
+  await page.click('#go');
+  await page.waitForFunction(() => !busy && !levelsStale);
+  await page.evaluate(() => { lastClosedBar.time -= 300; navigator.clipboard.writeText('SENTINEL').catch(() => {}); });
+  await page.click('#copyall');
+  s = await page.evaluate(async () => ({ levelsStale, clip: await navigator.clipboard.readText() }));
+  check(s.levelsStale && s.clip === 'SENTINEL', `Copy order ticket also re-checks newCandleSince() (${JSON.stringify(s)})`);
+  await c.close();
+});
+
 if (process.argv.includes('--live')) {
   await test('Live API probe: does /ohlc include the forming candle?', async () => {
     const r = await fetch('https://biquote.io/api/EURUSD/ohlc?interval=5m&limit=5');
