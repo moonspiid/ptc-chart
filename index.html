@@ -59,7 +59,10 @@ select{flex:0 1 140px}
 #status.live i{background:var(--up);box-shadow:0 0 7px rgba(38,166,154,.9)}
 #status.sample i{background:#d29922;box-shadow:0 0 7px rgba(210,153,34,.7)}
 #status.live{color:#9ad9d2;border-color:rgba(38,166,154,.4)}
-#status.sample{color:#e3b341;border-color:rgba(210,153,34,.4)}
+#status.stale i,#status.sample i{background:#d29922;box-shadow:0 0 7px rgba(210,153,34,.7)}
+#status.stale,#status.sample{color:#e3b341;border-color:rgba(210,153,34,.4)}
+#status.broken i{background:var(--down);box-shadow:0 0 7px rgba(239,83,80,.7)}
+#status.broken{color:#ff9b9b;border-color:rgba(239,83,80,.4)}
 main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 280px}
 main.hide{grid-template-columns:minmax(0,1fr)}
 main.hide aside{display:none}
@@ -106,16 +109,13 @@ aside b{color:var(--text);font-variant-numeric:tabular-nums}
   letter-spacing:.02em;
 }
 #copyall:hover:not(:disabled){background:rgba(88,166,255,.22)}
-#samplewarn{
-  flex:0 0 auto;padding:6px 12px;text-align:center;font-size:12px;font-weight:600;
-  color:#e3b341;background:rgba(210,153,34,.16);border-bottom:1px solid rgba(210,153,34,.45);
+.warn,.refreshwarn{
+  flex:0 0 auto;padding:6px 12px;text-align:center;font-size:12px;font-weight:600;border-bottom:1px solid;
 }
-#samplewarn[hidden]{display:none}
-#refreshwarn{
-  flex:0 0 auto;padding:6px 12px;text-align:center;font-size:12px;font-weight:600;
-  color:#9ecbff;background:rgba(88,166,255,.14);border-bottom:1px solid rgba(88,166,255,.4);
-}
-#refreshwarn[hidden]{display:none}
+.warn[hidden],.refreshwarn[hidden]{display:none}
+#samplewarn,#stalewarn{color:#e3b341;background:rgba(210,153,34,.16);border-color:rgba(210,153,34,.45)}
+#quotewarn{color:#ff9b9b;background:rgba(239,83,80,.14);border-color:rgba(239,83,80,.4)}
+#refreshwarn{color:#9ecbff;background:rgba(88,166,255,.14);border-color:rgba(88,166,255,.4)}
 #copyall.copied{background:rgba(38,166,154,.16);border-color:var(--up);color:var(--up)}
 .hint,.note{font-size:11px;line-height:1.45;margin:0}
 .hint{margin-top:4px;color:#6e7681}
@@ -195,8 +195,10 @@ footer .cc{color:#6e7681;white-space:nowrap;overflow:hidden;text-overflow:ellips
   <span id="status"><i></i><span id="statusText">connecting…</span></span>
   <button id="toggle" type="button" title="Hide / show panel" aria-label="Hide or show panel">▤</button>
 </header>
-<div id="samplewarn" role="alert" hidden>⚠ Sample or stale data — feed unavailable. Copying is disabled.</div>
-<div id="refreshwarn" role="alert" hidden>⚠ Niveaux à actualiser — cliquez sur Refresh pour recalculer les niveaux.</div>
+<div id="samplewarn" class="warn" role="alert" hidden>⚠ Sample data — aucune bougie réelle disponible. Copie désactivée.</div>
+<div id="stalewarn" class="warn" role="alert" hidden>⚠ Périmé / marché fermé — bougies réelles affichées, copie bloquée.</div>
+<div id="quotewarn" class="warn" role="alert" hidden>⚠ Cotation interrompue — copie bloquée jusqu'à une cotation saine.</div>
+<div id="refreshwarn" class="refreshwarn" role="alert" hidden>⚠ Niveaux à actualiser — cliquez sur Refresh pour recalculer les niveaux.</div>
 <main id="main">
   <div id="chartwrap"><div id="chart"></div></div>
   <aside id="panel"></aside>
@@ -215,15 +217,41 @@ footer .cc{color:#6e7681;white-space:nowrap;overflow:hidden;text-overflow:ellips
 'use strict';
 const PAIRS='EUR/USD,GBP/USD,USD/JPY,USD/CHF,AUD/USD,USD/CAD,NZD/USD,EUR/GBP,EUR/JPY,GBP/JPY,XAU/USD'.split(',');
 const MORE='BTC/USD,ETH/USD,SOL/USD,XRP/USD,XAG/USD,US500,UK100'.split(',');
-const N=300,LAST='ptc_last_',EVERY=0,POLL=2000,MAX_QUOTE_AGE=120;
+const N=300,LAST='ptc_last_',BARS_KEY='ptc_bars_',EVERY=0,POLL=2000,MAX_QUOTE_AGE=120;
 function freshBars(c){
   if(!c.length)return false;
   const step=st.tf*60,now=Math.floor(Date.now()/1000);
   return now-(c[c.length-1].time+step)<=step*2;
 }
-function marketClosed(j){return !!(j&&(j.stale||j.marketClosed||j.closed||j.isMarketOpen===false))}
+function marketClosed(j){return !!(j&&(j.stale||j.marketClosed||j.closed||j.isMarketOpen===false||j.marketState==='closed'))}
+function closedBars(c){
+  if(c.some(b=>b.isOpen===true))return c.filter(b=>!b.isOpen);
+  const step=st.tf*60,slot=Math.floor(Date.now()/1000/step)*step;
+  return c.length&&c[c.length-1].time>=slot?c.slice(0,-1):c.slice();
+}
 const st={pair:PAIRS[0],tf:5,panel:true,volets:{levels:true,market:true}};
-let lastA=null,live=false,busy=false,lastBar=null,levelsStale=false;
+let lastA=null,mode='sample',staleReason='',quoteBroken=false,busy=false,lastBar=null,lastClosedBar=null,levelsStale=false;
+const realCache={};
+function rememberReal(c){
+  const key=st.pair+'|'+st.tf;
+  realCache[key]=c;
+  try{
+    for(let i=localStorage.length-1;i>=0;i--){
+      const k=localStorage.key(i);
+      if(k&&k.startsWith(BARS_KEY)&&k!==BARS_KEY+key)localStorage.removeItem(k);
+    }
+    localStorage.setItem(BARS_KEY+key,JSON.stringify(c));
+  }catch(e){}
+}
+function lastReal(){
+  const key=st.pair+'|'+st.tf;
+  if(realCache[key])return realCache[key];
+  try{
+    const c=JSON.parse(localStorage.getItem(BARS_KEY+key)||'null');
+    if(Array.isArray(c)&&c.length>1){realCache[key]=c;return c}
+  }catch(e){}
+  return null;
+}
 let seq=0,ticking=false;
 const inflight=new Set(),TIMEOUT=8000;
 function cancelPending(){seq++;inflight.forEach(c=>c.abort())}
@@ -300,17 +328,12 @@ async function real(signal){
     const o=+b.open,h=+b.high,l=+b.low,c=+b.close;
     if(!isFinite(t)||seen.has(t))return;
     if(!isFinite(o)||!isFinite(h)||!isFinite(l)||!isFinite(c))return;
-    seen.add(t);out.push({time:t,open:o,high:h,low:l,close:c});
+    seen.add(t);out.push({time:t,open:o,high:h,low:l,close:c,isOpen:b.isOpen===true});
   });
   out.sort((a,b)=>a.time-b.time);
-  if(out.length<41)throw new Error('not enough data');
-  if(marketClosed(j))throw new Error('market closed / stale');
-  if(!freshBars(out))throw new Error('stale candles');
-  return out;
-}
-function closedOnly(c){
-  const step=st.tf*60,slot=Math.floor(Date.now()/1000/step)*step;
-  return c.length&&c[c.length-1].time>=slot?c.slice(0,-1):c.slice();
+  if(out.length<2)throw new Error('not enough data');
+  const stale=marketClosed(j)||!freshBars(out)||closedBars(out).length<2;
+  return {bars:out,stale,reason:marketClosed(j)?'marché fermé':'bougies périmées'};
 }
 function ema(a,n){const k=2/(n+1);let e=a[0];const o=[e];for(let i=1;i<a.length;i++){e=a[i]*k+e*(1-k);o.push(e)}return o}
 function atr(c,n){
@@ -368,14 +391,19 @@ function btn(cls,v,tip){
   return '<button class="copy val '+cls+'" type="button" data-copy="'+v+'" title="Copy '+tip+'"><span class="num">'+v+'</span><span class="ico">⧉</span></button>';
 }
 function status(){
-  const s=$('#status'),sample=!live;
-  s.classList.toggle('live',live);
-  s.classList.toggle('sample',sample);
-  $('#statusText').textContent=live?'live feed':'sample (feed offline)';
+  const s=$('#status'),label=quoteBroken?'cotation interrompue':mode==='live'?'live':mode==='stale'?'périmé / marché fermé':'sample';
+  s.classList.toggle('live',mode==='live'&&!quoteBroken);
+  s.classList.toggle('stale',mode==='stale'&&!quoteBroken);
+  s.classList.toggle('sample',mode==='sample'&&!quoteBroken);
+  s.classList.toggle('broken',quoteBroken);
+  $('#statusText').textContent=label;
   if(!busy)$('#updated').textContent='updated '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'});
-  $('#samplewarn').hidden=!sample;
+  $('#samplewarn').hidden=mode!=='sample';
+  $('#stalewarn').hidden=mode!=='stale';
+  $('#stalewarn').textContent='⚠ '+(staleReason||'périmé / marché fermé')+' — bougies réelles affichées, copie bloquée.';
+  $('#quotewarn').hidden=!quoteBroken;
   $('#refreshwarn').hidden=!levelsStale;
-  $('#panel').querySelectorAll('.copy,#copyall').forEach(b=>{b.disabled=busy||sample||levelsStale});
+  $('#panel').querySelectorAll('.copy,#copyall').forEach(b=>{b.disabled=busy||mode!=='live'||quoteBroken||levelsStale});
 }
 function panel(a,c){
   lastA=a;const p=st.pair,pi=pip(p),dist=(a.last-a.entry)/pi,
@@ -405,11 +433,21 @@ async function load(quiet){
   busy=true;levelsStale=false;status();
   const b=$('#go');
   if(!quiet){b.disabled=true;b.textContent='Loading…'}
-  let c=null;live=false;
+  let c=null,realBars=false;
   try{
-    try{c=await real(ac.signal);live=true}catch(e){if(mySeq===seq)console.warn('biquote:',e.message)}
+    try{
+      const res=await real(ac.signal);
+      c=res.bars;realBars=true;
+      mode=res.stale?'stale':'live';
+      staleReason=res.stale?res.reason:'';
+    }catch(e){
+      if(mySeq===seq)console.warn('biquote:',e.message);
+      c=lastReal();
+      if(c){mode='stale';staleReason='flux indisponible'}else{mode='sample';staleReason=''}
+    }
     if(mySeq!==seq)return;
-    if(!c){c=local()}
+    if(realBars)rememberReal(c);
+    if(!c){c=local();mode='sample';staleReason=''}
     try{localStorage.setItem(LAST+st.pair,String(c[c.length-1].close))}catch(e){}
     applyPrec();
     const ts=chart.timeScale(),vis=ts.getVisibleLogicalRange(),
@@ -417,7 +455,9 @@ async function load(quiet){
     ser.setData(c);
     barCount=c.length;
     lastBar={time:c[c.length-1].time,open:c[c.length-1].open,high:c[c.length-1].high,low:c[c.length-1].low,close:c[c.length-1].close};
-    const closed=closedOnly(c),a=analyse(closed);
+    const closed=closedBars(c);
+    lastClosedBar=closed[closed.length-1];
+    const a=analyse(closed);
     draw(a);
     panel(a,closed);
     if(!fitted){ts.fitContent();fitted=true}
@@ -453,7 +493,7 @@ async function tick(){
     if(el)el.textContent=f(px,st.pair);
     if(rolled){levelsStale=true;status()}
   }catch(e){
-    if(mySeq===seq&&live){live=false;console.warn('quote:',e.message);status()}
+    if(mySeq===seq&&mode==='live'){mode='stale';staleReason='cotation interrompue';console.warn('quote:',e.message);status()}
   }finally{
     inflight.delete(ac);ticking=false;
   }
@@ -465,7 +505,7 @@ function fill(el,list,ph){
   list.forEach(p=>{const o=document.createElement('option');o.value=p;o.textContent=p;el.appendChild(o)});
 }
 function change(p,tf){
-  cancelPending();fitted=false;lastBar=null;
+  cancelPending();fitted=false;lastBar=null;lastClosedBar=null;
   if(p)st.pair=p;
   if(tf)st.tf=tf;
   load();
@@ -482,7 +522,7 @@ document.querySelectorAll('.seg button[data-tf]').forEach(bt=>bt.onclick=()=>{
 $('#go').onclick=()=>load();
 $('#toggle').onclick=()=>{st.panel=!st.panel;$('#main').classList.toggle('hide',!st.panel)};
 $('#panel').addEventListener('click',e=>{
-  if(busy||!live||levelsStale)return;
+  if(busy||mode!=='live'||quoteBroken||levelsStale)return;
   const all=e.target.closest('#copyall');
   if(all){copyText(orderText(),all);return}
   const b=e.target.closest('[data-copy]');
