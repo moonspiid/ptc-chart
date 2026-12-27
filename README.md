@@ -32,6 +32,7 @@
 - [What the panel shows](#what-the-panel-shows)
 - [How it works](#how-it-works)
 - [Good to know](#good-to-know)
+- [Tests](#tests)
 - [Support this project](#support-this-project)
 - [License](#license)
 
@@ -44,8 +45,8 @@ A limit order needs three numbers, and none of them should be guessed: where you
 - **Eighteen markets, two selectors** — the first menu holds eleven forex pairs and gold (EUR/USD, GBP/USD, USD/JPY, USD/CHF, AUD/USD, USD/CAD, NZD/USD, EUR/GBP, EUR/JPY, GBP/JPY, XAU/USD), the second the popular ones (BTC/USD, ETH/USD, SOL/USD, XRP/USD, XAG/USD, US500, UK100), on 5 or 15 minute candles.
 - **A limit entry, not a market call** — the entry sits at the EMA 20, at least 0.25x ATR away from the current price, on the trend's side; the stop is 1.5x ATR on the other side and the target is 2R.
 - **Click any number to copy it** — entry, stop and target each copy with one tap, and **Copy order ticket** puts the whole thing on the clipboard as six plain lines.
-- **Live or sample, never an empty chart** — candles come from biquote.io; if the feed is blocked or offline, a deterministic series seeded by pair and timeframe fills in, and the pill in the header says `live feed` or `sample (feed offline)`.
-- **Manual refresh, live candles** — nothing reloads on its own: the **Refresh** button fetches the candles again, while the last candle keeps ticking with the live quote every 2 seconds. The M5 and M15 badges count down to the close of each candle.
+- **Three feed states, never an empty chart** — `live`, `périmé / marché fermé` (real candles from the API or the last cached real bars, with an adapted banner and copying blocked) and `sample` (invented series only when no real candle is available). A failed tick shows `cotation interrompue` without falling back to sample; it returns to `live` only after a healthy quote.
+- **Manual refresh, closed-candle levels** — nothing reloads on its own: **Refresh** fetches the candles again, while the last candle ticks with the live quote every 2 seconds. Level calculations use closed candles only; when a new candle begins, **Niveaux à actualiser** appears and copying stays blocked until Refresh.
 - **Levels drawn on the candles** — dashed entry, dotted stop and target lines with their prices on the right axis.
 - **Panel you can hide** — the ⬜ button collapses the levels sidebar; on a phone the panel moves below the chart instead.
 - **Dark by default** — tabular numerals, coloured green/red for direction, no theme switch to fiddle with.
@@ -76,18 +77,30 @@ No key, no sign-in, nothing to configure. The pair and its last close are kept i
 
 `index.html` holds the app's markup, CSS and one `<script>` block; Lightweight Charts 4.2.3 is hosted locally in `vendor/` with its license. There is no framework, no CDN dependency and nothing to compile.
 
-- `GET https://biquote.io/api/SYMBOL/ohlc?interval=5m&limit=300` returns the candles; they are de-duplicated, checked for finite values and sorted by time.
-- `analyse()` walks the closes for the EMA 20 and the last 14 candles for the ATR, takes the 40-bar high/low, and derives entry, stop and target from them.
+- `GET https://biquote.io/api/SYMBOL/ohlc?interval=5m&limit=300` returns newest-first candles including the forming one, flagged `isOpen:true`; they are de-duplicated, checked for finite values and sorted by time.
+- `closedBars()` drops the forming candle (via `isOpen`, or its timestamp as a fallback) and `analyse()` runs only on those closed candles for the EMA 20, ATR 14, 40-bar high/low, entry, stop and target.
 - The three levels are drawn as price lines on the candle series, and the panel is rendered from the same object, so chart and numbers cannot disagree.
-- If the request fails, a seeded generator rebuilds a plausible series around the last close stored in `localStorage`; the page says so instead of pretending it is live.
+- Real bars are kept in memory and `localStorage`: when the feed stalls or the market closes, those real candles stay on screen in `périmé / marché fermé` mode. A seeded generator is used only if no real candle is available at all.
 - Everything else is browser APIs: `fetch`, `localStorage`, `navigator.clipboard` with a `textarea` fallback.
 
 ## Good to know
 
 - These are computed levels, not signals and not financial advice. Nothing here knows your account size or your risk.
-- biquote.io is a free public endpoint: it can rate-limit, change shape or block browser requests. When it does, you get sample data, clearly labelled.
-- The sample series is a seeded random walk, not market history. It exists so the page and the maths still work offline.
+- biquote.io is a free public endpoint: it can rate-limit, change shape or block browser requests. Real candles already loaded are kept in `périmé / marché fermé` mode; sample data is a last resort, clearly labelled.
+- The sample series is a seeded random walk, not market history. It exists so the page and the maths still work when no real candle is available.
 - The app shell, including the chart library, is cached by the service worker for offline use.
+
+## Tests
+
+The browser suite lives in `tests/run.mjs` (mock `fetch` via Playwright routes; the app itself still needs no build step):
+
+```sh
+npm install
+npm test          # slow, failing, stale, offline, 360 px, SW and closed-candle cases
+npm run test:live # same suite plus a probe of the live biquote.io /ohlc response
+```
+
+It needs a local Chrome/Chromium (override with `CHROME_PATH`). The live probe confirms that `/ohlc` returns newest-first bars with the forming candle marked `isOpen:true`.
 
 ## Support this project
 
