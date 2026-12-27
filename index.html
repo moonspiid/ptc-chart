@@ -308,6 +308,10 @@ async function real(signal){
   if(!freshBars(out))throw new Error('stale candles');
   return out;
 }
+function closedOnly(c){
+  const step=st.tf*60,slot=Math.floor(Date.now()/1000/step)*step;
+  return c.length&&c[c.length-1].time>=slot?c.slice(0,-1):c.slice();
+}
 function ema(a,n){const k=2/(n+1);let e=a[0];const o=[e];for(let i=1;i<a.length;i++){e=a[i]*k+e*(1-k);o.push(e)}return o}
 function atr(c,n){
   const s=c.slice(-(n+1));let t=0,m=0;
@@ -413,9 +417,9 @@ async function load(quiet){
     ser.setData(c);
     barCount=c.length;
     lastBar={time:c[c.length-1].time,open:c[c.length-1].open,high:c[c.length-1].high,low:c[c.length-1].low,close:c[c.length-1].close};
-    const a=analyse(c);
+    const closed=closedOnly(c),a=analyse(closed);
     draw(a);
-    panel(a,c);
+    panel(a,closed);
     if(!fitted){ts.fitContent();fitted=true}
     else if(followLive)ts.scrollToRealTime();
   }finally{
