@@ -94,7 +94,8 @@ aside b{color:var(--text);font-variant-numeric:tabular-nums}
   transition:border-color .15s,background .15s,color .15s;
 }
 .copy .ico{font-size:12px;color:rgba(88,166,255,.75)}
-.copy:hover{border-color:var(--accent);background:rgba(88,166,255,.14)}
+.copy:hover:not(:disabled){border-color:var(--accent);background:rgba(88,166,255,.14)}
+.copy:disabled,#copyall:disabled{opacity:.45;cursor:not-allowed}
 .copy.val{font-size:15px;font-weight:600;padding:4px 10px}
 .copy.copied{border-style:solid;border-color:var(--up);background:rgba(38,166,154,.14);color:var(--up)}
 .copy.copied .ico{color:var(--up)}
@@ -104,7 +105,12 @@ aside b{color:var(--text);font-variant-numeric:tabular-nums}
   background:rgba(88,166,255,.14);color:#9ecbff;font-weight:600;padding:9px;
   letter-spacing:.02em;
 }
-#copyall:hover{background:rgba(88,166,255,.22)}
+#copyall:hover:not(:disabled){background:rgba(88,166,255,.22)}
+#samplewarn{
+  flex:0 0 auto;padding:6px 12px;text-align:center;font-size:12px;font-weight:600;
+  color:#e3b341;background:rgba(210,153,34,.16);border-bottom:1px solid rgba(210,153,34,.45);
+}
+#samplewarn[hidden]{display:none}
 #copyall.copied{background:rgba(38,166,154,.16);border-color:var(--up);color:var(--up)}
 .hint,.note{font-size:11px;line-height:1.45;margin:0}
 .hint{margin-top:4px;color:#6e7681}
@@ -184,6 +190,7 @@ footer .cc{color:#6e7681;white-space:nowrap;overflow:hidden;text-overflow:ellips
   <span id="status"><i></i><span id="statusText">connecting…</span></span>
   <button id="toggle" type="button" title="Hide / show panel" aria-label="Hide or show panel">▤</button>
 </header>
+<div id="samplewarn" role="alert" hidden>⚠ Sample data — feed offline. Copying is disabled.</div>
 <main id="main">
   <div id="chartwrap"><div id="chart"></div></div>
   <aside id="panel"></aside>
@@ -343,11 +350,13 @@ function btn(cls,v,tip){
   return '<button class="copy val '+cls+'" type="button" data-copy="'+v+'" title="Copy '+tip+'"><span class="num">'+v+'</span><span class="ico">⧉</span></button>';
 }
 function status(){
-  const s=$('#status');
+  const s=$('#status'),sample=!live;
   s.classList.toggle('live',live);
-  s.classList.toggle('sample',!live);
+  s.classList.toggle('sample',sample);
   $('#statusText').textContent=live?'live feed':'sample (feed offline)';
   $('#updated').textContent='updated '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  $('#samplewarn').hidden=!sample;
+  $('#panel').querySelectorAll('.copy,#copyall').forEach(b=>{b.disabled=sample});
 }
 function panel(a,c){
   lastA=a;const p=st.pair,pi=pip(p),dist=(a.last-a.entry)/pi,
@@ -411,13 +420,13 @@ async function tick(){
   try{
     const r=await fetchTimed('https://biquote.io/api/'+sym(st.pair)+'?_='+Date.now(),ac.signal);
     if(mySeq!==seq)return;
-    if(!r.ok)return;
+    if(!r.ok)throw new Error('HTTP '+r.status);
     const j=await r.json();
     if(mySeq!==seq)return;
     const age=+j.quoteAgeSeconds||0;
-    if(j.stale&&age>120)return;
+    if(j.stale||age>120)throw new Error('stale quote');
     const px=+(j.last>0?j.last:j.mid);
-    if(!isFinite(px)||px<=0)return;
+    if(!isFinite(px)||px<=0)throw new Error('bad quote');
     const step=st.tf*60,now=Math.floor(Date.now()/1000),slot=now-(now%step);
     lastBar=slot>lastBar.time
       ?{time:slot,open:px,high:px,low:px,close:px}
@@ -425,7 +434,9 @@ async function tick(){
     ser.update(lastBar);
     const el=$('#lastpx');
     if(el)el.textContent=f(px,st.pair);
-  }catch(e){}finally{
+  }catch(e){
+    if(mySeq===seq&&live){live=false;console.warn('quote:',e.message);status()}
+  }finally{
     if(tickCtrl===ac){tickCtrl=null;ticking=false}
   }
 }
@@ -450,6 +461,7 @@ document.querySelectorAll('.seg button[data-tf]').forEach(bt=>bt.onclick=()=>{
 $('#go').onclick=()=>load();
 $('#toggle').onclick=()=>{st.panel=!st.panel;$('#main').classList.toggle('hide',!st.panel)};
 $('#panel').addEventListener('click',e=>{
+  if(!live)return;
   const all=e.target.closest('#copyall');
   if(all){copyText(orderText(),all);return}
   const b=e.target.closest('[data-copy]');
