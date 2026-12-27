@@ -216,14 +216,18 @@ let seq=0,ticking=false;
 const inflight=new Set(),TIMEOUT=8000;
 function cancelPending(){seq++;inflight.forEach(c=>c.abort())}
 function track(ac){inflight.add(ac);return ac}
-function fetchTimed(url,outer){
+async function fetchJson(url,outer){
   const ac=new AbortController(),stop=()=>ac.abort();
   if(outer){if(outer.aborted)ac.abort();else outer.addEventListener('abort',stop,{once:true})}
   const t=setTimeout(stop,TIMEOUT);
-  return fetch(url,{cache:'no-store',signal:ac.signal}).finally(()=>{
+  try{
+    const r=await fetch(url,{cache:'no-store',signal:ac.signal});
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    return await r.json();
+  }finally{
     clearTimeout(t);
     if(outer)outer.removeEventListener('abort',stop);
-  });
+  }
 }
 const $=s=>document.querySelector(s);
 const SPEC={'BTC/USD':[2,1],'ETH/USD':[2,1],'SOL/USD':[3,0.01],'XRP/USD':[5,0.0001],'XAG/USD':[3,0.001],'US500':[2,0.1],'UK100':[2,0.1]};
@@ -276,9 +280,7 @@ function local(){
 }
 async function real(signal){
   const u='https://biquote.io/api/'+sym(st.pair)+'/ohlc?interval='+st.tf+'m&limit='+N+'&_='+Date.now();
-  const r=await fetchTimed(u,signal);
-  if(!r.ok)throw new Error('HTTP '+r.status);
-  const j=await r.json();
+  const j=await fetchJson(u,signal);
   if(!j||!Array.isArray(j.bars)||!j.bars.length)throw new Error(j&&j.message||'no bars');
   const seen=new Set(),out=[];
   j.bars.forEach(b=>{
@@ -415,10 +417,7 @@ async function tick(){
   const mySeq=seq,ac=track(new AbortController());
   ticking=true;
   try{
-    const r=await fetchTimed('https://biquote.io/api/'+sym(st.pair)+'?_='+Date.now(),ac.signal);
-    if(mySeq!==seq)return;
-    if(!r.ok)throw new Error('HTTP '+r.status);
-    const j=await r.json();
+    const j=await fetchJson('https://biquote.io/api/'+sym(st.pair)+'?_='+Date.now(),ac.signal);
     if(mySeq!==seq)return;
     const age=+j.quoteAgeSeconds||0;
     if(j.stale||age>120)throw new Error('stale quote');
