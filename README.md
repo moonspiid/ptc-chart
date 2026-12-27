@@ -69,7 +69,6 @@ No key, no sign-in, nothing to configure. The pair and its last close are kept i
 | Trend (EMA 20) | Price above or below the 20-period EMA: bullish or bearish |
 | Risk / R:R | Distance from entry to stop, in pips (points on crypto and indices), and the fixed 1:2 ratio |
 | Limit validity | Roughly 30 bars before the setup is stale |
-| Backtest (gold) | Static reference result for gold M5/M15 over 60 days and H1 over 2 years |
 | ATR 14 | Average true range in pips (points on crypto and indices), the unit the stop is built from |
 | 40-bar range | Highest high and lowest low of the last 40 candles |
 
@@ -88,7 +87,6 @@ No key, no sign-in, nothing to configure. The pair and its last close are kept i
 - These are computed levels, not signals and not financial advice. Nothing here knows your account size or your risk.
 - biquote.io is a free public endpoint: it can rate-limit, change shape or block browser requests. When it does, you get sample data, clearly labelled.
 - The sample series is a seeded random walk, not market history. It exists so the page and the maths still work offline.
-- The backtest row is a fixed reference figure for gold, not a live backtest of the pair you are looking at.
 - The app shell, including the chart library, is cached by the service worker for offline use.
 
 ## Support this project
