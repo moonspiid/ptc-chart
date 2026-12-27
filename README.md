@@ -75,7 +75,7 @@ No key, no sign-in, nothing to configure. The pair and its last close are kept i
 
 ## How it works
 
-`index.html` is the whole app: markup, CSS and one `<script>` block. The only external piece is the Lightweight Charts library from unpkg; there is no framework and nothing to compile.
+`index.html` holds the app's markup, CSS and one `<script>` block; Lightweight Charts 4.2.3 is hosted locally in `vendor/` with its license. There is no framework, no CDN dependency and nothing to compile.
 
 - `GET https://biquote.io/api/SYMBOL/ohlc?interval=5m&limit=300` returns the candles; they are de-duplicated, checked for finite values and sorted by time.
 - `analyse()` walks the closes for the EMA 20 and the last 14 candles for the ATR, takes the 40-bar high/low, and derives entry, stop and target from them.
@@ -89,7 +89,7 @@ No key, no sign-in, nothing to configure. The pair and its last close are kept i
 - biquote.io is a free public endpoint: it can rate-limit, change shape or block browser requests. When it does, you get sample data, clearly labelled.
 - The sample series is a seeded random walk, not market history. It exists so the page and the maths still work offline.
 - The backtest row is a fixed reference figure for gold, not a live backtest of the pair you are looking at.
-- The first load needs a network connection for the chart library on the CDN.
+- The app shell, including the chart library, is cached by the service worker for offline use.
 
 ## Support this project
 
@@ -125,3 +125,5 @@ Elsewhere: **[X @moonspiid](https://x.com/moonspiid)** . **[GitHub @moonspiid](h
 ## License
 
 [MIT](LICENSE) © 2026 moonspiid — use it, modify it, ship it.
+
+Lightweight Charts 4.2.3 © TradingView, Inc. is licensed under [Apache-2.0](vendor/LICENSE-lightweight-charts).

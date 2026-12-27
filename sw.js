@@ -1,12 +1,12 @@
 'use strict';
-const CACHE = 'ptc-shell-v2';
+const CACHE = 'ptc-shell-v3';
 const SHELL = [
   './',
   './index.html',
   './manifest.webmanifest',
   './icon.svg',
   './icon-maskable.svg',
-  'https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js'
+  './vendor/lightweight-charts.standalone.production.js'
 ];
 
 self.addEventListener('install', e => {
@@ -50,12 +50,11 @@ self.addEventListener('fetch', e => {
 
   // Static assets and the chart library: cache first, refresh in background.
   const sameOrigin = url.origin === self.location.origin;
-  const isChartLib = url.hostname === 'unpkg.com';
   e.respondWith(
     caches.match(req).then(hit => {
       if (hit) return hit;
       return fetch(req).then(r => {
-        if (r && r.ok && (sameOrigin || isChartLib)) {
+        if (r && r.ok && sameOrigin) {
           const cp = r.clone();
           caches.open(CACHE).then(c => c.put(req, cp)).catch(() => {});
         }
